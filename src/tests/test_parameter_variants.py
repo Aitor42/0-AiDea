@@ -37,7 +37,7 @@ def test_catalog_is_small_stable_and_deduplicates_final_configs():
     assert len(duplicated) == 1
 
 
-def test_materialize_reuses_dataset_and_preserves_rows_and_labels(
+def test_materialize_preserves_rows_and_labels(
     monkeypatch, tmp_path
 ):
     source = pd.DataFrame(
@@ -51,7 +51,7 @@ def test_materialize_reuses_dataset_and_preserves_rows_and_labels(
     )
     calls = []
 
-    def fake_preprocess(frame, preprocessor_params, cache_dir):
+    def fake_preprocess(frame, preprocessor_params):
         calls.append(dict(preprocessor_params))
         result = frame.copy()
         result["premise_processed"] = ["one", "dos"]
@@ -61,14 +61,14 @@ def test_materialize_reuses_dataset_and_preserves_rows_and_labels(
     monkeypatch.setattr(preprocessing, "preprocess_partition", fake_preprocess)
     variant = [{"name": "baseline", "params": {"reduction": "none"}}]
     first = parameter_variants.materialize_variants(
-        source, tmp_path / "variants", variants=variant, cache_dir=tmp_path / "cache"
+        source, tmp_path / "variants", variants=variant
     )
     second = parameter_variants.materialize_variants(
-        source, tmp_path / "variants", variants=variant, cache_dir=tmp_path / "cache"
+        source, tmp_path / "variants", variants=variant
     )
 
     loaded = parameter_variants.load_variant_dataset(first[0])
-    assert len(calls) == 1
+    assert len(calls) == 2
     assert first == second
     assert loaded["id"].tolist() == source["id"].tolist()
     assert loaded["label"].tolist() == source["label"].tolist()
@@ -87,7 +87,7 @@ def test_materialize_rejects_a_language_filter_that_drops_rows(monkeypatch, tmp_
         }
     )
 
-    def filtered(frame, preprocessor_params, cache_dir):
+    def filtered(frame, preprocessor_params):
         return frame.iloc[:1].copy()
 
     monkeypatch.setattr(preprocessing, "preprocess_partition", filtered)

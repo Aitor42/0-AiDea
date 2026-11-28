@@ -4,18 +4,18 @@
 
 ## Índice
 
-[Recetas del cuaderno](#recetas-del-cuaderno) · [Catálogo de variantes](#catálogo-de-variantes) · [Materialización y caché](#materialización-y-caché)
+[Recetas del cuaderno](#recetas-del-cuaderno) · [Catálogo de variantes](#catálogo-de-variantes) · [Materialización](#materialización)
 
 ## Recetas del cuaderno
 
-El [cuaderno de trabajo](../../experiments/notebooks/workflow_javi_aitor.ipynb) usa dos recetas de [preprocessing.py](../../src/nli_project/preprocessing/preprocessing.py).
+En el [cuaderno de trabajo](../../experiments/notebooks/workflow_javi_aitor.ipynb) usamos dos recetas de [preprocessing.py](../../src/nli_project/preprocessing/preprocessing.py).
 
 | Receta | Filas | Tokenización y rasgos |
 | --- | --- | --- |
 | `MULTILINGUAL_PREPROCESSING_PARAMS` | Todos los idiomas | Espacios, sin reducción, filtrado de stopwords ni POS. |
 | `ENGLISH_PREPROCESSING_PARAMS` | Solo inglés | spaCy para tokenización, lemas y POS. |
 
-`language=None` conserva las filas de todos los idiomas. La selección de reglas lingüísticas se configura por separado. El preprocesador requiere el modelo local de spaCy incluso con la receta neutral. [Instalación de recursos lingüísticos](../reproducibility.md#instalación-y-dependencias)
+`language=None` conserva las filas de todos los idiomas. La selección de reglas lingüísticas se configura por separado. El preprocesador requiere el modelo local de spaCy incluso con la receta neutral. [Instalación de recursos lingüísticos](../reproducibility.md#google-colab)
 
 ## Catálogo de variantes
 
@@ -40,11 +40,11 @@ oficial.
 | `whitespace_no_reduction` | Tokenización whitespace sin reducción |
 | `strip_accents` | Elimina marcas diacríticas |
 
-La variante por espacios desactiva la reducción para evitar aplicar lematización de spaCy a tokens ya segmentados. `top_n` solo afecta las tablas descriptivas. `ngram_orders` genera columnas auxiliares que el vectorizador actual no consume. La rejilla cubre opciones categóricas de limpieza y reducción. Los parámetros del [vectorizador](../../src/nli_project/features/vectorizer.py) se estudian por separado.
+La variante por espacios desactiva la reducción para evitar aplicar lematización de spaCy a tokens ya segmentados. `top_n` solo afecta las tablas descriptivas. `ngram_orders` genera columnas auxiliares que el vectorizador actual no consume. Con estas variantes probamos opciones de limpieza y reducción. Estudiamos los parámetros del [vectorizador](../../src/nli_project/features/vectorizer.py) por separado.
 
-## Materialización y caché
+## Materialización
 
-Cada variante se guarda de forma atómica como `dataset.pkl` y `manifest.json` en su propia carpeta bajo `experiments/.local/parameter_variants/`. `preprocessing.preprocess_partition` comparte la caché `experiments/.local/preprocessed/` con el banco de experimentos. El clasificador recibe el DataFrame procesado y ajusta vocabulario, IDF y selección dentro de cada fold.
+Cada variante se guarda como `dataset.pkl` y `manifest.json` en su carpeta de salida. El manifiesto identifica los parámetros y los datos de entrada. El clasificador recibe el DataFrame procesado y ajusta vocabulario, IDF y selección dentro de cada fold.
 
 ```python
 from nli_project.preprocessing.parameter_variants import grid_variants, materialize_variants, load_variant_dataset

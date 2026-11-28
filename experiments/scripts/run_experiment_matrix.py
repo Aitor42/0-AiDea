@@ -11,7 +11,6 @@ import hashlib
 import json
 from itertools import product
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import pandas as pd
 
@@ -23,7 +22,6 @@ from nli_project.training.training import (
     cross_validate,
 )
 from nli_project.evaluation.metrics import evaluate_holdout
-from nli_project.evaluation.reporting import save_json
 
 
 DEFAULT_REPRESENTATIONS = {
@@ -157,12 +155,11 @@ def run_matrix(
     holdout_classifiers: list[str] | None = None,
     use_pos_features: bool = False,
     use_relation_features: bool = False,
-    reuse: bool = False,
 ) -> list[dict]:
     """Cross-validate every combination and return its saved result.
 
     Evaluate the reserved split only for the requested classifiers.
-    With reuse=True, store each configuration in its own subdirectory.
+    Write results and holdout predictions to a new output directory.
     """
     if n_splits < 2:
         raise ValueError("n_splits debe ser al menos 2.")
@@ -211,93 +208,67 @@ def run_matrix(
         "select_k": select_k,
         **feature_flags,
     }
-    spec_json = json.dumps(spec, sort_keys=True)
     output_dir = output_dir.resolve()
-    if reuse:
-        output_dir /= hashlib.sha256(spec_json.encode("utf-8")).hexdigest()[:16]
     if output_dir.exists():
-        if not reuse:
-            raise FileExistsError(output_dir)
-        result_path = output_dir / "results.json"
-        if not result_path.is_file():
-            raise ValueError(f"Resultados incompletos en {output_dir}. Usa otro directorio.")
-        saved = json.loads(result_path.read_text(encoding="utf-8"))
-        if saved.get("spec") != json.loads(spec_json):
-            raise ValueError(f"La configuración guardada no coincide en {output_dir}")
-        records = saved["experiments"]
-        if len(records) != len(datasets) * len(representations) * len(classifiers) or any(
-            not Path(record["holdout"]["predictions_path"]).is_file()
-            for record in records if "holdout" in record
-        ):
-            raise ValueError(f"Resultados incompletos en {output_dir}. Usa otro directorio.")
-        print(f"Resultados reutilizados: {output_dir}", flush=True)
-        return records
+        raise FileExistsError(output_dir)
 
     output_dir.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix=".matrix-", dir=output_dir.parent) as temporary:
-        stage = Path(temporary) / "run"
-        stage.mkdir()
-        records = []
-        experiments = product(loaded, representations.items(), classifiers)
-        for dataset, representation, classifier_name in experiments:
-            dataset_name, dataset_path, frame = dataset
-            representation_name, vectorizer_params = representation
-            experiment_spec = {
-                "dataset": dataset_name,
-                "representation": representation_name,
-                "vectorizer_params": vectorizer_params,
-                "classifier": classifier_name,
-                "classifier_params": DEFAULT_CLASSIFIERS.get(classifier_name, {}),
-                "seed": seed,
-                "n_splits": n_splits,
-                "group_by_premise": group_by_premise,
-                "select_k": select_k,
-                **feature_flags,
-            }
-            # Use the same ID in the results and the predictions filename.
-            experiment_id = hashlib.sha256(
-                json.dumps(experiment_spec, sort_keys=True, default=list).encode()
-            ).hexdigest()[:16]
-            pipeline = build_pipeline(
-                dict(vectorizer_params),
-                classifier=classifier_name,
-                classifier_params=DEFAULT_CLASSIFIERS.get(classifier_name),
-                select_k=select_k,
-                random_state=seed,
-                **feature_flags,
+    output_dir.mkdir()
+    records = []
+    experiments = product(loaded, representations.items(), classifiers)
+    for dataset, representation, classifier_name in experiments:
+        dataset_name, dataset_path, frame = dataset
+        representation_name, vectorizer_params = representation
+        experiment_spec = {
+            "dataset": dataset_name,
+            "representation": representation_name,
+            "vectorizer_params": vectorizer_params,
+            "classifier": classifier_name,
+            "classifier_params": DEFAULT_CLASSIFIERS.get(classifier_name, {}),
+            "seed": seed,
+            "n_splits": n_splits,
+            "group_by_premise": group_by_premise,
+            "select_k": select_k,
+            **feature_flags,
+        }
+        experiment_id = f"{dataset_name}_{representation_name}_{classifier_name}"
+        pipeline = build_pipeline(
+            dict(vectorizer_params),
+            classifier=classifier_name,
+            classifier_params=DEFAULT_CLASSIFIERS.get(classifier_name),
+            select_k=select_k,
+            random_state=seed,
+            **feature_flags,
+        )
+        evaluated = cross_validate(
+            frame,
+            pipeline,
+            n_splits=n_splits,
+            seed=seed,
+            group_by_premise=group_by_premise,
+        )
+        record = {
+            **experiment_spec,
+            "experiment_id": experiment_id,
+            "dataset_path": str(dataset_path.resolve()),
+            "n_examples": len(frame),
+            "summary": evaluated["summary"],
+            "confusion_matrix": evaluated["confusion_matrix"].tolist(),
+            "folds": evaluated["folds"].to_dict(orient="records"),
+        }
+        if holdout_by_name and classifier_name in finalist_set:
+            val_path, val_frame = holdout_by_name[dataset_name]
+            prediction_path = output_dir / f"holdout_predictions_{experiment_id}.csv"
+            record["holdout"] = _save_holdout_results(
+                pipeline, frame, val_frame, val_path, prediction_path
             )
-            evaluated = cross_validate(
-                frame,
-                pipeline,
-                n_splits=n_splits,
-                seed=seed,
-                group_by_premise=group_by_premise,
-            )
-            record = {
-                **experiment_spec,
-                "experiment_id": experiment_id,
-                "dataset_path": str(dataset_path.resolve()),
-                "n_examples": len(frame),
-                "summary": evaluated["summary"],
-                "confusion_matrix": evaluated["confusion_matrix"].tolist(),
-                "folds": evaluated["folds"].to_dict(orient="records"),
-            }
-            # Use the reserved partition only for the selected classifiers.
-            if holdout_by_name and classifier_name in finalist_set:
-                val_path, val_frame = holdout_by_name[dataset_name]
-                prediction_path = stage / f"holdout_predictions_{experiment_id}.csv"
-                record["holdout"] = _save_holdout_results(
-                    pipeline, frame, val_frame, val_path, prediction_path
-                )
-                record["holdout"]["predictions_path"] = str(output_dir / prediction_path.name)
-            records.append(record)
-            print(
-                f"{experiment_id} {dataset_name}/{representation_name}/{classifier_name} "
-                f"acc={record['summary']['accuracy_mean']:.4f} "
-                f"macro-F1={record['summary']['macro_f1_mean']:.4f}",
-                flush=True,
-            )
-        save_json({"spec": spec, "experiments": records}, stage / "results.json")
-        stage.rename(output_dir)
-        print(f"Resultados guardados: {output_dir}", flush=True)
-        return records
+        records.append(record)
+        print(
+            f"{experiment_id} acc={record['summary']['accuracy_mean']:.4f} "
+            f"macro-F1={record['summary']['macro_f1_mean']:.4f}",
+            flush=True,
+        )
+
+    with (output_dir / "results.json").open("w", encoding="utf-8") as result_file:
+        json.dump({"spec": spec, "experiments": records}, result_file, ensure_ascii=False, indent=2)
+    return records

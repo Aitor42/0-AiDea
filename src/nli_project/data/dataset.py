@@ -5,6 +5,8 @@ from pathlib import Path
 import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold, train_test_split
 
+from nli_project.config import CV_GROUP_COLUMN, CV_SEED, TRAIN_CSV
+
 # Etiquetas oficiales de la competición, por identificador entero.
 LABEL_NAMES = {0: "entailment", 1: "neutral", 2: "contradiction"}
 LABEL_IDS = tuple(LABEL_NAMES)  # (0, 1, 2)
@@ -14,7 +16,7 @@ VALID_PREDICTION_LABELS = frozenset(LABEL_IDS)
 TRAIN_COLUMNS = ("id", "premise", "hypothesis", "lang_abv", "language", "label")
 
 
-def load_train_data(path: str | Path = "experiments/data/train.csv") -> pd.DataFrame:
+def load_train_data(path: str | Path = TRAIN_CSV) -> pd.DataFrame:
     """Carga el CSV de entrenamiento de la competición.
 
     Args:
@@ -52,7 +54,7 @@ def load_train_data(path: str | Path = "experiments/data/train.csv") -> pd.DataF
 def make_split(
     df: pd.DataFrame,
     val_size: float = 0.2,
-    seed: int = 42,
+    seed: int = CV_SEED,
     stratify: bool = True,
     group_by_premise: bool = False,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -83,7 +85,7 @@ def make_split(
             n_splits=n_splits, shuffle=True, random_state=seed
         )
         train_idx, val_idx = next(
-            iter(splitter.split(df, df["label"], groups=df["premise"]))
+            iter(splitter.split(df, df["label"], groups=df[CV_GROUP_COLUMN]))
         )
         train_df = df.iloc[train_idx]
         val_df = df.iloc[val_idx]

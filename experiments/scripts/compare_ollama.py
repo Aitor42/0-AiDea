@@ -4,7 +4,6 @@ import json
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import pandas as pd
 
@@ -68,8 +67,7 @@ def compare(model, batch_size, output=None, *, translations=None, generate=False
                 params["columns"] = ["premise_translated", "hypothesis_translated"]
             info, = materialize_variants(data, variants=[{"name": "baseline", "params": {}}],
                                          base_params=params,
-                                         output_dir=project / "experiments/.local/parameter_variants",
-                                         cache_dir=project / "experiments/.local/preprocessed")
+                                         output_dir=project / "experiments/.local/parameter_variants")
             frames.append(load_processed_dataset(Path(info["dataset_path"])))
         pipeline = build_pipeline(DEFAULT_REPRESENTATIONS["pair_diff"], classifier="catboost",
                                   classifier_params=DEFAULT_CLASSIFIERS["catboost"], random_state=42,
@@ -81,10 +79,7 @@ def compare(model, batch_size, output=None, *, translations=None, generate=False
         metrics["per_language"] = metrics["per_language"].to_dict("records")
         results["arms"][arm] = metrics
         print(arm, metrics["accuracy"], metrics["macro_f1"], flush=True)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=output.parent) as directory:
-        stage = Path(directory)
-        predictions.to_csv(stage / "predictions.csv", index=False)
-        (stage / "metrics.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
-        stage.rename(output)
+    output.mkdir(parents=True)
+    predictions.to_csv(output / "predictions.csv", index=False)
+    (output / "metrics.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     return output

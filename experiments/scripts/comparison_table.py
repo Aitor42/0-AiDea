@@ -10,9 +10,6 @@ configuración y construye dos tablas:
 - ``experiments/.local/classical_models/model_comparison_base.csv``: la fila ``base`` de cada modelo, es decir, la
   misma representación y los mismos folds cambiando solo el clasificador.
 
-Uso (desde la raíz del proyecto):
-
-    python -m experiments.scripts.comparison_table
 """
 
 from __future__ import annotations
@@ -23,6 +20,7 @@ from pathlib import Path
 import pandas as pd
 
 import experiments.scripts.model_experiments as me
+from nli_project.config import EXPERIMENTS_LOCAL_DIR
 from experiments.scripts.rf_experiments import HISTORY as RF_HISTORY, RESULTS as RF_RESULTS
 
 MODELS = (
@@ -160,14 +158,14 @@ def main() -> None:
     """Construye y escribe las dos tablas comparativas."""
     frames = [frame for frame in (load_model_frames(), load_random_forest_frame()) if not frame.empty]
     if not frames:
-        raise SystemExit("No hay resultados: ejecuta antes run_all_experiments.py")
+        raise SystemExit("No hay resultados de experimentos para comparar.")
 
     frame = pd.concat(frames, ignore_index=True)
     if "use_pos_features" in frame:
         frame["use_pos_features"] = frame["use_pos_features"].fillna(True)
 
     best = best_per_model(frame)
-    _write_csv(best, me.ROOT / "experiments/.local/classical_models/model_comparison.csv")
+    _write_csv(best, EXPERIMENTS_LOCAL_DIR / "classical_models/model_comparison.csv")
 
     # La fila ``base`` del banco histórico del Random Forest es la
     # configuración previa a las mejoras (whitespace, bigramas, min_df=50), así
@@ -175,7 +173,7 @@ def main() -> None:
     base = frame[
         (frame["config"] == "base") & (frame["model"] != "random_forest")
     ].sort_values("accuracy_mean", ascending=False)
-    _write_csv(base, me.ROOT / "experiments/.local/classical_models/model_comparison_base.csv")
+    _write_csv(base, EXPERIMENTS_LOCAL_DIR / "classical_models/model_comparison_base.csv")
 
     print(f"ejecuciones registradas: {len(frame)} configuraciones únicas")
     print(f"modelos con resultados: {frame['model'].nunique()}\n")
@@ -193,7 +191,3 @@ def main() -> None:
         )
 
     print("\nEscrito: model_comparison.csv y model_comparison_base.csv")
-
-
-if __name__ == "__main__":
-    main()

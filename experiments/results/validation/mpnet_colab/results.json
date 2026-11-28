@@ -1,0 +1,61 @@
+{
+  "encoder": "sentence-transformers/nli-mpnet-base-v2",
+  "embeddings": {
+    "translation_sha256": "50fe72c2d0f905b5763f8f34d5cead4c7f0df5ceafd11204f60fb2d7f9a073f2",
+    "encoder_revision": "c2f4dd9a1dc4337c28cfbd650433f761bb304c50",
+    "device": "cpu"
+  },
+  "development_split_sha256": "97aa5869cd3bec0d0abe8a725cfbd7a973da0a947351efc5b43f37684e98bca4",
+  "seed": 42,
+  "folds": 5,
+  "group_column": "premise",
+  "models": {
+    "mlp_256_alpha0.0003": {
+      "family": "mlp",
+      "params": {
+        "hidden_layer_sizes": [
+          256
+        ],
+        "alpha": 0.0003,
+        "batch_size": 256,
+        "max_iter": 200,
+        "early_stopping": true,
+        "validation_fraction": 0.1,
+        "n_iter_no_change": 10
+      }
+    },
+    "xgb_d3_500": {
+      "family": "xgboost",
+      "params": {
+        "n_estimators": 500,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 8
+      }
+    }
+  },
+  "environment": {
+    "python": "3.13.18",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "libraries": {
+      "numpy": "2.5.5",
+      "pandas": "3.1.1",
+      "scipy": "1.18.1",
+      "scikit-learn": "1.9.1",
+      "xgboost": "3.4.1",
+      "torch": "2.15.0+cpu",
+      "sentence-transformers": "6.3.0",
+      "transformers": "5.23.0"
+    }
+  },
+  "scores": {
+    "accuracy": 0.6521245874587459,
+    "macro_f1": 0.6487495726870494,
+    "accuracy_en": 0.663886874546773,
+    "accuracy_non_en": 0.6366028708133972
+  }
+}

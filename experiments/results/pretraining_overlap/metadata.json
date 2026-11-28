@@ -1,0 +1,17 @@
+{
+  "multinli_archive_url": "https://cims.nyu.edu/~sbowman/multinli/multinli_1.0.zip",
+  "multinli_archive_sha256": "049f507b9e36b1fcb756cfd5aeb3b7a0cfcb84bf023793652987f7e7e0957822",
+  "multinli_train_rows": 392702,
+  "xnli_archive_url": "https://dl.fbaipublicfiles.com/XNLI/XNLI-1.0.zip",
+  "xnli_archive_sha256": "4ba1d5e1afdb7161f0f23c66dc787802ccfa8a25a3ddd3b165a35e50df346ab1",
+  "xnli_dev_test_rows": 112500,
+  "normalization": "Unicode NFKC, casefold, collapse whitespace, punctuation retained",
+  "input_sha256": {
+    "experiments/data/train.csv": "3f1222fb390532a5ac1703f40bbf59cc65e2eb1a3a19bafd5d5a844c548e6182",
+    "experiments/data/test.csv": "4bab157073c61c875cc8ff3a78608ab13731a55a0236de8d6ad0c4a39a8121a5",
+    "artifacts/mpnet_translation_run42_completa/predictions.csv": "8e69832dfca2dc9e4218f88267fc91f9c916cdcff63cac3019b979353bf90f1e",
+    "experiments/results/validation/historical_split/train.csv": "7ed927a4df9ca755480c6a842cd197e358399a08fa86358546cddc49cb519cb2",
+    "artifacts/translations/train_gemma3_4b_completa.csv": "50fe72c2d0f905b5763f8f34d5cead4c7f0df5ceafd11204f60fb2d7f9a073f2",
+    "artifacts/translations/test_gemma3_4b_completa.csv": "e13c47741fcc0a3bdac0be73efc570597205b10dd64e85a988e26e81120133bd"
+  }
+}

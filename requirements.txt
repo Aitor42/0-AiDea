@@ -1,32 +1,27 @@
-# Dependencias del proyecto. Entorno de referencia: Python 3.14.7.
-numpy>=2.5
-pandas>=3.1
-scipy>=1.18
-scikit-learn>=1.9
-nltk>=3.10
-spacy>=3.8
-matplotlib>=3.8
+# Versiones fijadas a partir de Python 3.14.7. Entorno oficial en docs/reproducibility.md.
+numpy==2.5.5
+pandas==3.1.1
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.6.0
+threadpoolctl==3.8.0
+nltk==3.10.4
+spacy==3.8.18
+en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+matplotlib==3.11.2
 
-# Importada al cargar vectorizer.py (método "embeddings"). Arrastra torch, que
-# es una descarga grande; en CPU conviene instalarlo antes desde
-# https://download.pytorch.org/whl/cpu para evitar las ruedas CUDA.
-sentence-transformers>=6.3
+# Encoder MPNet y dependencias que afectan al resultado.
+sentence-transformers==6.3.0
+torch==2.15.0
+transformers==5.23.0
+tokenizers==0.23.3
+huggingface-hub==2.4.0
+safetensors==0.8.0
 
-# Gradient boosting externos del catálogo de comparación (run_algorithm_comparison).
-# classifiers.py los importa solo al pedir su clasificador, así que son
-# opcionales para el modelo final: sin ellos el resto de algoritmos funciona.
-xgboost>=3.4
-lightgbm>=4.7
-catboost>=1.2
+# Clasificadores externos.
+xgboost==3.4.1
+lightgbm==4.7.0
+catboost==1.2.10
 
-# Modelo de spaCy necesario por NLITextPreprocesser (etiquetado POS y
-# lematización). Se instala con la rueda oficial de Explosion, por ejemplo:
-#   pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
-
-# Tests (desarrollo)
-pytest>=9.0
-
-# Ejecución del notebook (opcional; no hace falta para los tests).
-# nbformat>=5.10
-# nbclient>=0.10
-# ipykernel>=6.29
+# Pruebas.
+pytest==9.2.0

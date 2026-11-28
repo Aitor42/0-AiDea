@@ -1,6 +1,5 @@
 """Comprueba los datos, el checkpoint y el CSV de MiniLM."""
 
-import argparse
 import csv
 import hashlib
 from pathlib import Path
@@ -66,10 +65,7 @@ def prepare_checkpoint(source: Path, destination: Path) -> str:
                 raise ValueError(f"El archivo del checkpoint no coincide: {name}")
         target = destination / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            target.symlink_to(original.resolve())
-        except OSError:
-            copyfile(original, target)
+        copyfile(original, target)
     (destination / "tokenizer_config.json").write_bytes(raw)
     return hashes[weights_name]
 
@@ -88,12 +84,3 @@ def validate_submission(submission: Path, sample: Path) -> None:
         for index, (row, expected_id) in enumerate(zip(rows, ids, strict=True), start=2):
             if len(row) != 2 or row[0] != expected_id or row[1] not in {"0", "1", "2"}:
                 raise ValueError(f"ID, orden o predicción inválidos en la línea {index}.")
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Verificar submission.csv frente a la plantilla de Kaggle.")
-    parser.add_argument("submission", type=Path)
-    parser.add_argument("sample", type=Path)
-    args = parser.parse_args()
-    validate_submission(args.submission, args.sample)
-    print(f"CSV válido: {TEST_ROWS} filas, IDs en orden y predicciones 0, 1 o 2.")

@@ -6,16 +6,11 @@ Protocolo:
 - Cada configuración se evalúa con la misma CV estratificada de 5 folds.
 - Se guardan las accuracy por fold para comparaciones pareadas.
 
-Uso:
-    python -m experiments.scripts.rf_experiments <experiment> [<experiment> ...]
-    python -m experiments.scripts.rf_experiments --list
 """
 
 from __future__ import annotations
 
-import gc
 import json
-import sys
 import time
 from pathlib import Path
 
@@ -37,12 +32,7 @@ from nli_project.training.training import (
     build_pipeline,
     cross_validate,
 )
-from nli_project.data.dataset import (
-    load_train_data,
-    make_split,
-)
 
-CACHE = ROOT / "experiments/.local/preprocessed"
 HISTORY = ROOT / "experiments/results/random_forest/experiments.jsonl"
 RESULTS = ROOT / "experiments/.local/random_forest/experiments.jsonl"
 
@@ -296,7 +286,7 @@ def _build(
     return Pipeline(steps)
 
 
-def run(name, *, prep=None, vec=None, rf=None, use_pos_features=True, extra=None,
+def run(name, train, *, prep=None, vec=None, rf=None, use_pos_features=True, extra=None,
         select_k=None, select_score="chi2", n_splits=5, seed=42, note=""):
     """Ejecuta una CV y devuelve/guarda el resultado."""
     prep_params = _prep(**(prep or {}))
@@ -304,7 +294,7 @@ def run(name, *, prep=None, vec=None, rf=None, use_pos_features=True, extra=None
     rf_params = _rf(**(rf or {}))
 
     started = time.perf_counter()
-    processed = preprocess_partition(train, prep_params, cache_dir=CACHE)
+    processed = preprocess_partition(train, prep_params)
     prep_seconds = time.perf_counter() - started
 
     pipeline = _build(
@@ -353,8 +343,6 @@ def run(name, *, prep=None, vec=None, rf=None, use_pos_features=True, extra=None
         f"cv={result['cv_seconds']:.0f}s",
         flush=True,
     )
-    del processed
-    gc.collect()
     return result
 
 
@@ -602,28 +590,3 @@ EXPERIMENTS = {
     "negation_features": dict(extra=[("negations", NegationFeatures())]),
     "language_onehot": dict(extra=[("language", LanguageFeatures())]),
 }
-
-
-def main(argv):
-    if "--list" in argv:
-        for name, spec in EXPERIMENTS.items():
-            print(f"{name:28s} {spec.get('note', '')}")
-        return
-    names = [arg for arg in argv if not arg.startswith("--")]
-    if not names:
-        names = list(EXPERIMENTS)
-    for name in names:
-        if name not in EXPERIMENTS:
-            raise SystemExit(f"experimento desconocido: {name}")
-        print(f"== {name} ==", flush=True)
-        run(name, **EXPERIMENTS[name])
-
-
-if __name__ == "__main__":
-    import sys
-
-    train, val = None, None
-    df = load_train_data(ROOT / "experiments/data/train.csv")
-    train, val = make_split(df, val_size=0.2, seed=42)
-    del df
-    main(sys.argv[1:])

@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import argparse
 import json
-import os
 from pathlib import Path
 from time import perf_counter
 
@@ -49,6 +47,7 @@ def candidates(base):
 
 
 def run(output):
+    output.mkdir(parents=True, exist_ok=True)
     previous = ROOT / "experiments/results/minilm/comparison"
     manifest = json.loads((previous / "run.json").read_text(encoding="utf-8"))
     configs = list(candidates(manifest["params"]))
@@ -111,18 +110,3 @@ def run(output):
         print(f"EN CURSO {total}/{total} | reproduciendo RF historico en su holdout", flush=True)
         replay_rf(train, x, output)
     print(f"TERMINADO | {total} ajustes CV y reproduccion del Random Forest", flush=True)
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    output = parser.parse_args().output_dir
-    output.mkdir(exist_ok=True, parents=True)
-    # La creación exclusiva evita mezclar resultados de dos ejecuciones.
-    with (output / "pid.txt").open("x") as pid:
-        pid.write(str(os.getpid()))
-    try:
-        run(output)
-    except Exception as exc:
-        print(f"ERROR | {type(exc).__name__}: {exc}", flush=True)
-        raise

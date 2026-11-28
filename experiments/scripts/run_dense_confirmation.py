@@ -1,8 +1,6 @@
 """CV repetida de configuraciones fijadas y evaluación en el holdout histórico."""
 
-import argparse
 import json
-import os
 from pathlib import Path
 
 import numpy as np
@@ -13,8 +11,8 @@ from threadpoolctl import threadpool_limits
 
 from nli_project.models.classifiers import build_classifier
 from nli_project.features.minilm import full_features
-from experiments.scripts.replay_dense_rf import _load_split, _load_val_embeddings
-from experiments.scripts.run_dense_comparison import ROOT, load_inputs
+from experiments.scripts.replay_dense_rf import _load_split
+from experiments.scripts.run_dense_comparison import ROOT, load_embeddings, load_inputs
 
 
 TUNED = ROOT / "experiments/results/minilm/tuning"
@@ -62,7 +60,9 @@ def save_results(output, filename, metadata, predictions):
     return pd.DataFrame(rows)
 
 
+@threadpool_limits.wrap(limits=8)
 def confirm(output):
+    output.mkdir(parents=True, exist_ok=True)
     manifest = json.loads((TUNED / "run.json").read_text(encoding="utf-8"))
     configs = {
         tag: manifest["candidates"][tag] if tag in manifest["candidates"] else manifest["params"][model]
@@ -113,7 +113,7 @@ def confirm(output):
     scores.groupby(["model", "seed"])[metrics].mean().to_csv(output / "seeds.csv")
     scores.groupby("model")[metrics].mean().sort_values("accuracy", ascending=False).to_csv(output / "cv.csv")
     _, val = _load_split(train)
-    x_val = full_features(*_load_val_embeddings(len(val)))
+    x_val = full_features(*load_embeddings(val, "val"))
     predictions = {}
     for tag, params in configs.items():
         print(f"EN CURSO | holdout historico | {tag}", flush=True)
@@ -121,18 +121,3 @@ def confirm(output):
     data = val[["id", "label", "lang_abv"]].assign(fold=1)
     save_results(output, "holdout_predictions", data, predictions).to_csv(output / "holdout.csv", index=False)
     print("TERMINADO | CV de tres semillas y holdout historico", flush=True)
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    output = parser.parse_args().output_dir
-    output.mkdir(exist_ok=True, parents=True)
-    with (output / "pid.txt").open("x") as pid:
-        pid.write(str(os.getpid()))
-    try:
-        with threadpool_limits(limits=8):
-            confirm(output)
-    except Exception as exc:
-        print(f"ERROR | {type(exc).__name__}: {exc}", flush=True)
-        raise

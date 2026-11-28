@@ -9,57 +9,28 @@ from time import perf_counter
 import numpy as np
 import pandas as pd
 from sklearn.metrics import accuracy_score, f1_score
-from sklearn.model_selection import train_test_split
 from threadpoolctl import threadpool_limits
 
+from experiments.scripts.run_dense_comparison import ENCODER, load_embeddings, load_historical_split
+from nli_project.config import EXPERIMENTS_RESULTS_DIR
 from nli_project.features.minilm import full_features
 from nli_project.models.classifiers import build_classifier
 
 
-ROOT = Path(__file__).resolve().parents[2]
-ENCODER = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-EMBEDDING_RESULTS = ROOT / "experiments/results/random_forest/embeddings" / (
-    "rf_embeddings_results_sentence-transformers__"
-    "paraphrase-multilingual-MiniLM-L12-v2.json"
-)
+RF_RESULTS = EXPERIMENTS_RESULTS_DIR / "random_forest"
+EMBEDDING_RESULTS = RF_RESULTS / "embeddings" / f"rf_embeddings_results_{ENCODER.replace('/', '__')}.json"
 
 
 def _historical_rf_params() -> dict:
     """Load the saved configuration used by the historical RF experiment."""
-    config = ROOT / "experiments/results/random_forest/tfidf" / "final_config.json"
+    config = RF_RESULTS / "tfidf" / "final_config.json"
     return json.loads(config.read_text(encoding="utf-8"))["classifier_params"]
 
 
 def _load_split(train: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    source = pd.read_csv(ROOT / "experiments/data/train.csv")
-    expected_train, expected_val = train_test_split(
-        source, test_size=0.2, random_state=42, stratify=source["label"]
-    )
-    expected_train = expected_train.reset_index(drop=True)
-    expected_val = expected_val.reset_index(drop=True)
+    expected_train, val = load_historical_split()
     pd.testing.assert_frame_equal(train.reset_index(drop=True), expected_train)
-
-    cached_train = pd.read_csv(ROOT / "experiments/results/validation/historical_split/train.csv")
-    cached_val = pd.read_csv(ROOT / "experiments/results/validation/historical_split/val.csv")
-    pd.testing.assert_frame_equal(cached_train, expected_train)
-    pd.testing.assert_frame_equal(cached_val, expected_val)
-    return expected_train, expected_val
-
-
-def _load_val_embeddings(n_rows: int) -> tuple[np.ndarray, np.ndarray]:
-    embedding_dir = ROOT / "experiments/.local/embeddings"
-    slug = ENCODER.replace("/", "__")
-    embeddings = []
-    for side in ("p", "h"):
-        path = embedding_dir / f"{slug}_val_{side}.npy"
-        array = np.load(path, allow_pickle=False)
-        if array.shape != (n_rows, 384) or not np.isfinite(array).all():
-            raise ValueError(f"Caché de validación incompatible: {path}")
-        embeddings.append(array)
-    return embeddings[0], embeddings[1]
-
-
-
+    return expected_train, val
 
 
 def replay_rf(
@@ -76,12 +47,11 @@ def replay_rf(
         raise ValueError("features debe contener los 1536 rasgos MiniLM por fila train.")
 
     train, val = _load_split(train)
-    val_premise, val_hypothesis = _load_val_embeddings(len(val))
-    val_features = full_features(val_premise, val_hypothesis)
+    val_features = full_features(*load_embeddings(val, "val"))
     if val_features.shape[1] != features.shape[1]:
         raise ValueError("Los rasgos de train y holdout no tienen el mismo tamaño.")
 
-    result_file = ROOT / "experiments/results/minilm/comparison" / "run.json"
+    result_file = EXPERIMENTS_RESULTS_DIR / "minilm" / "comparison" / "run.json"
     if not result_file.exists():
         raise FileNotFoundError(f"Falta el manifiesto de comparación: {result_file}")
     manifest = json.loads(result_file.read_text(encoding="utf-8"))

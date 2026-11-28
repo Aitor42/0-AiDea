@@ -1,0 +1,165 @@
+{
+  "rows": 667,
+  "run_a": {
+    "ensemble": {
+      "accuracy": 0.5907046476761619,
+      "macro_f1": 0.5806238355776818,
+      "confusion_matrix": [
+        [
+          138,
+          56,
+          25
+        ],
+        [
+          58,
+          84,
+          71
+        ],
+        [
+          22,
+          41,
+          172
+        ]
+      ]
+    },
+    "mlp_256_alpha0.0003": {
+      "accuracy": 0.5577211394302849,
+      "macro_f1": 0.5477875132987217,
+      "confusion_matrix": [
+        [
+          112,
+          62,
+          45
+        ],
+        [
+          48,
+          87,
+          78
+        ],
+        [
+          21,
+          41,
+          173
+        ]
+      ]
+    },
+    "xgb_d3_500": {
+      "accuracy": 0.5892053973013494,
+      "macro_f1": 0.5796833657593151,
+      "confusion_matrix": [
+        [
+          145,
+          52,
+          22
+        ],
+        [
+          59,
+          82,
+          72
+        ],
+        [
+          21,
+          48,
+          166
+        ]
+      ]
+    }
+  },
+  "run_b": {
+    "ensemble": {
+      "accuracy": 0.5907046476761619,
+      "macro_f1": 0.5806238355776818,
+      "confusion_matrix": [
+        [
+          138,
+          56,
+          25
+        ],
+        [
+          58,
+          84,
+          71
+        ],
+        [
+          22,
+          41,
+          172
+        ]
+      ]
+    },
+    "mlp_256_alpha0.0003": {
+      "accuracy": 0.5577211394302849,
+      "macro_f1": 0.5477875132987217,
+      "confusion_matrix": [
+        [
+          112,
+          62,
+          45
+        ],
+        [
+          48,
+          87,
+          78
+        ],
+        [
+          21,
+          41,
+          173
+        ]
+      ]
+    },
+    "xgb_d3_500": {
+      "accuracy": 0.5892053973013494,
+      "macro_f1": 0.5796833657593151,
+      "confusion_matrix": [
+        [
+          145,
+          52,
+          22
+        ],
+        [
+          59,
+          82,
+          72
+        ],
+        [
+          21,
+          48,
+          166
+        ]
+      ]
+    }
+  },
+  "comparison": {
+    "ensemble": {
+      "different_predictions": 0,
+      "percent": 0.0,
+      "max_abs_probability": 0.0,
+      "max_abs_by_class": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "mlp_256_alpha0.0003": {
+      "different_predictions": 0,
+      "percent": 0.0,
+      "max_abs_probability": 0.0,
+      "max_abs_by_class": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "xgb_d3_500": {
+      "different_predictions": 0,
+      "percent": 0.0,
+      "max_abs_probability": 0.0,
+      "max_abs_by_class": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  }
+}

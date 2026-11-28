@@ -1,8 +1,6 @@
 """Compara los modelos fijados en folds agrupados por premisa y ejecuta la ablación inglesa."""
 
-import argparse
 import json
-import os
 from pathlib import Path
 
 import numpy as np
@@ -80,6 +78,7 @@ def grouped_comparison(train, x, output):
 
 
 def run(output):
+    output.mkdir(parents=True, exist_ok=True)
     train, x = load_inputs()
     with threadpool_limits(limits=8):
         grouped_comparison(train, x, output)
@@ -88,17 +87,3 @@ def run(output):
         print("EN CURSO | ablacion inglesa con spaCy", flush=True)
         run_ablation(train, x, output)
     print("TERMINADO | comparacion agrupada y ablacion inglesa", flush=True)
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", required=True, type=Path)
-    output = parser.parse_args().output_dir
-    output.mkdir(parents=True, exist_ok=True)
-    with (output / "pid.txt").open("x") as pid:
-        pid.write(str(os.getpid()))
-    try:
-        run(output)
-    except Exception as exc:
-        print(f"ERROR | {type(exc).__name__}: {exc}", flush=True)
-        raise

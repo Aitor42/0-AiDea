@@ -1,7 +1,6 @@
 """Busca configuraciones de profundidad y chi-cuadrado con MiniLM."""
 
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import numpy as np
 import pandas as pd
@@ -83,11 +82,7 @@ def tune(output: Path, seed: int = 42, inputs=("original", "spacy", "whitespace"
     summary = (scores.groupby(["input", "model", "depth", "chi2_k"], as_index=False)
                [["accuracy", "macro_f1"]].mean()
                .sort_values(["accuracy", "macro_f1"], ascending=False))
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=output.parent) as temporary:
-        stage = Path(temporary) / "run"
-        stage.mkdir()
-        scores.to_csv(stage / "folds.csv", index=False)
-        summary.to_csv(stage / "summary.csv", index=False)
-        stage.rename(output)
+    output.mkdir(parents=True)
+    scores.to_csv(output / "folds.csv", index=False)
+    summary.to_csv(output / "summary.csv", index=False)
     return summary

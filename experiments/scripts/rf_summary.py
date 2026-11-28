@@ -1,9 +1,5 @@
 """Resume `experiments/results/random_forest/experiments.jsonl` en una tabla y compara con la base.
 
-Uso (desde la raíz del proyecto):
-    python -m experiments.scripts.rf_summary
-
-Escribe la tabla en `experiments/.local/random_forest/`.
 """
 
 from __future__ import annotations
@@ -83,7 +79,3 @@ def main():
             f"  {config:32s} Δ={100 * diff.mean():+.2f} pts | "
             f"folds ganados={int((diff > 0).sum())}/15 | p={p:.2e}"
         )
-
-
-if __name__ == "__main__":
-    main()

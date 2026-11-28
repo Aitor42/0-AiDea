@@ -20,7 +20,7 @@ def test_real_preprocessor_and_training_pipeline_end_to_end(
     synthetic_pairs, preprocessor_params, tmp_path
 ):
     processed = preprocess_partition(
-        synthetic_pairs, preprocessor_params, cache_dir=tmp_path / "cache"
+        synthetic_pairs, preprocessor_params
     )
 
     assert {"premise_processed", "hypothesis_processed", "label"} <= set(
@@ -47,20 +47,3 @@ def test_real_preprocessor_and_training_pipeline_end_to_end(
     assert holdout["n_val"] == len(val_df)
     assert holdout["confusion_matrix"].sum() == len(val_df)
     assert isinstance(holdout["per_language"], pd.DataFrame)
-
-
-@pytest.mark.slow
-def test_preprocessing_cache_is_reused(synthetic_pairs, preprocessor_params, tmp_path):
-    cache_dir = tmp_path / "cache"
-
-    first = preprocess_partition(
-        synthetic_pairs, preprocessor_params, cache_dir=cache_dir
-    )
-    files_after_first = list(cache_dir.glob("*.pkl"))
-    second = preprocess_partition(
-        synthetic_pairs, preprocessor_params, cache_dir=cache_dir
-    )
-
-    assert len(files_after_first) == 1
-    assert list(cache_dir.glob("*.pkl")) == files_after_first
-    pd.testing.assert_frame_equal(first, second)

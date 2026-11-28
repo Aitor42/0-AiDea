@@ -1,10 +1,10 @@
-"""Fábrica de clasificadores para la comparación de algoritmos (Bloque 2).
+"""Fábrica de clasificadores para el aprendizaje supervisado del Bloque 1.
 
 Centraliza la construcción de los algoritmos vistos en teoría y práctica
 sobre la misma representación: la familia Naive Bayes (multinomial, complement
 y Bernoulli), árbol de decisión, Random Forest (ensemble), kNN y MLP (red
-neuronal feedforward). Añade los tres gradient boosting externos que evalúa el
-enunciado de la Parte 3 (XGBoost, CatBoost y LightGBM). Todos se exponen bajo
+neuronal feedforward). Incluye tres modelos de gradient boosting que probamos
+en el proyecto (XGBoost, CatBoost y LightGBM). Todos se exponen bajo
 un nombre corto que viaja en ``final_config.json``, de modo que la
 configuración ganadora sea reconstruible sin conocer la clase de scikit-learn
 subyacente.

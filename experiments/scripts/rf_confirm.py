@@ -1,15 +1,8 @@
-"""Confirmación final: CV repetida (3 semillas) + holdout reservado.
-
-Uso (desde la raíz del proyecto):
-    python -m experiments.scripts.rf_confirm base sel300_uni_spacy_rel_mindf5
-
-Escribe `experiments/results/random_forest/rf_confirm.json` junto a este fichero.
-"""
+"""Confirmación de Random Forest con tres semillas y holdout reservado."""
 
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,8 +11,7 @@ import numpy as np
 import pandas as pd
 from sklearn.base import clone
 
-import experiments.scripts.rf_experiments as rf_experiments
-from experiments.scripts.rf_experiments import CACHE, EXPERIMENTS, _build, _prep, _rf, _vec, run
+from experiments.scripts.rf_experiments import EXPERIMENTS, _build, _prep, _rf, _vec, run
 from nli_project.evaluation.metrics import evaluate_holdout
 from nli_project.data.dataset import (
     load_train_data,
@@ -30,8 +22,8 @@ from nli_project.preprocessing.preprocessing import preprocess_partition
 SEEDS = (42, 7, 2024)
 
 
-def repeated_cv(name, spec, seeds=SEEDS, n_splits=5):
-    rows = [run(f"{name}@seed{seed}", n_splits=n_splits, seed=seed, **spec) for seed in seeds]
+def repeated_cv(name, spec, train, seeds=SEEDS, n_splits=5):
+    rows = [run(f"{name}@seed{seed}", train, n_splits=n_splits, seed=seed, **spec) for seed in seeds]
     means = [row["accuracy_mean"] for row in rows]
     return {
         "name": name,
@@ -44,8 +36,8 @@ def repeated_cv(name, spec, seeds=SEEDS, n_splits=5):
 
 def holdout_once(name, spec, train, val):
     prep_params = _prep(**(spec.get("prep") or {}))
-    processed_train = preprocess_partition(train, prep_params, cache_dir=CACHE)
-    processed_val = preprocess_partition(val, prep_params, cache_dir=CACHE)
+    processed_train = preprocess_partition(train, prep_params)
+    processed_val = preprocess_partition(val, prep_params)
     pipeline = _build(
         _vec(**(spec.get("vec") or {})),
         _rf(**(spec.get("rf") or {})),
@@ -65,16 +57,13 @@ def holdout_once(name, spec, train, val):
     }
 
 
-def main(argv):
-    names = argv or ["base", "sel300_uni_spacy_rel_mindf5"]
+def confirm(names=("base", "sel300_uni_spacy_rel_mindf5")):
     df = load_train_data(ROOT / "experiments/data/train.csv")
     train, val = make_split(df, val_size=0.2, seed=42)
-    del df
-    rf_experiments.train = train
 
     report = {"repeated_cv": [], "holdout": []}
     for name in names:
-        report["repeated_cv"].append(repeated_cv(name, EXPERIMENTS[name]))
+        report["repeated_cv"].append(repeated_cv(name, EXPERIMENTS[name], train))
     for name in names:
         report["holdout"].append(holdout_once(name, EXPERIMENTS[name], train, val))
 
@@ -106,7 +95,3 @@ def main(argv):
             ]
         ).to_string(index=False)
     )
-
-
-if __name__ == "__main__":
-    main(sys.argv[1:])

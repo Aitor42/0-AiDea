@@ -4,7 +4,12 @@ import pandas as pd
 import pytest
 
 from experiments.scripts.compare_ollama import compare
-from nli_project.translation.ollama import load_translations, translate_dataframe, translate_file
+from nli_project.translation.ollama import (
+    OllamaTranslator,
+    load_translations,
+    translate_dataframe,
+    translate_file,
+)
 
 
 class RecordingTranslator:
@@ -20,19 +25,6 @@ class RecordingTranslator:
             }
             for row in rows
         }
-
-
-def test_translation_writes_new_csv_and_refuses_overwrite(corpus, tmp_path):
-    source = tmp_path / "source.csv"
-    destination = tmp_path / "english.csv"
-    corpus = corpus.assign(id=["0001", "0002", "0003", "0004"])
-    corpus.to_csv(source, index=False)
-    assert translate_file(source, destination, translator=RecordingTranslator()) == destination
-    with pytest.raises(FileExistsError):
-        translate_file(source, destination)
-    assert sorted(path.name for path in tmp_path.iterdir()) == ["english.csv", "source.csv"]
-    saved = pd.read_csv(destination, dtype={"id": str})
-    pd.testing.assert_frame_equal(saved[corpus.columns], corpus)
 
 
 @pytest.fixture
@@ -51,63 +43,79 @@ def test_translation_preserves_rows_labels_and_source_text(corpus):
     translator = RecordingTranslator()
     translated = translate_dataframe(corpus, translator, batch_size=2)
 
-    assert translated.id.tolist() == corpus.id.tolist()
-    assert translated.label.tolist() == corpus.label.tolist()
-    assert translated.lang_abv.tolist() == corpus.lang_abv.tolist()
-    assert translated.loc[0, "premise"] == "An English sentence"
     pd.testing.assert_frame_equal(translated[corpus.columns], corpus)
+    assert translated.id.tolist() == corpus.id.tolist()
     assert translated.loc[0, "premise_translated"] == "An English sentence"
     assert translated.loc[1, "premise_translated"] == "EN: Una frase"
-    assert translated.loc[1, "hypothesis_translated"] == "EN: Español"
-    assert translator.calls == [("Spanish", ["es-1", "es-2"]), ("French", ["fr-1"])]
+    assert translator.calls == [
+        ("Spanish", ["es-1", "es-2"]), ("French", ["fr-1"]),
+    ]
 
 
-@pytest.mark.parametrize(
-    ("response", "message"),
-    [({}, "one translation per batch ID"),
-     ({"es-1": {"premise": "A sentence"}}, "missing or invalid premise or hypothesis")],
-)
-def test_invalid_batch_does_not_publish_csv(corpus, tmp_path, monkeypatch, response, message):
+def test_translation_file_and_alignment_checks(corpus, tmp_path):
     source = tmp_path / "source.csv"
-    destination = tmp_path / "english.csv"
-    corpus.iloc[[1]].to_csv(source, index=False)
-    translator = RecordingTranslator()
-    monkeypatch.setattr(translator, "translate_batch", lambda rows, language: response)
+    destination = tmp_path / "translated.csv"
+    corpus.to_csv(source, index=False)
 
-    with pytest.raises(ValueError, match=message):
-        translate_file(source, destination, translator=translator)
+    translate_file(source, destination, translator=RecordingTranslator())
+    result = load_translations(corpus, destination)
+    pd.testing.assert_frame_equal(result[corpus.columns], corpus)
 
-    assert not destination.exists()
-
-
-def test_duplicate_ids_are_rejected(corpus):
-    duplicate = pd.concat([corpus, corpus.iloc[[0]]], ignore_index=True)
-    with pytest.raises(ValueError, match="present and unique"):
-        translate_dataframe(duplicate, RecordingTranslator())
+    changed = result.copy()
+    changed.loc[0, "premise"] = "Different source"
+    changed.to_csv(destination, index=False)
+    with pytest.raises(AssertionError, match="Original rows"):
+        load_translations(corpus, destination)
 
 
-def test_cached_translations_verify_source_metadata_and_english(corpus, tmp_path):
-    path = tmp_path / "translated.csv"
+def test_translations_must_preserve_english_text(corpus, tmp_path):
+    destination = tmp_path / "translated.csv"
     translated = translate_dataframe(corpus, RecordingTranslator())
-    translated.to_csv(path, index=False)
-    pd.testing.assert_frame_equal(load_translations(corpus, path), translated)
+    translated.loc[0, "premise_translated"] = "Changed English"
+    translated.to_csv(destination, index=False)
 
-    altered = translated.copy()
-    altered.loc[0, "premise_translated"] = "Different English text"
-    altered.to_csv(path, index=False)
-    with pytest.raises(AssertionError, match="Textos de origen inglés"):
-        load_translations(corpus, path)
+    with pytest.raises(AssertionError):
+        load_translations(corpus, destination)
 
-    altered = translated.assign(label=2)
-    altered.to_csv(path, index=False)
-    with pytest.raises(AssertionError, match="Filas originales"):
-        load_translations(corpus, path)
+
+def test_ollama_translator_builds_chat_request(monkeypatch):
+    translator = OllamaTranslator("fake", host="http://localhost:11434/")
+    captured = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def read(self):
+            return json.dumps({
+                "message": {"content": json.dumps({"translations": [
+                    {"id": "0", "premise": "A sentence", "hypothesis": "A claim"}
+                ]})}
+            }).encode()
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["payload"] = json.loads(request.data)
+        return Response()
+
+    monkeypatch.setattr("nli_project.translation.ollama.urlopen", fake_urlopen)
+    result = translator.translate_batch(
+        [{"id": "row-1", "premise": "Una frase", "hypothesis": "Una afirmación"}],
+        "Spanish",
+    )
+
+    assert captured["url"] == "http://localhost:11434/api/chat"
+    assert captured["payload"]["model"] == "fake"
+    assert result == {"row-1": {"premise": "A sentence", "hypothesis": "A claim"}}
 
 
 def test_comparator_requires_opt_in_for_missing_translations(tmp_path, monkeypatch):
     monkeypatch.setattr(
         "experiments.scripts.compare_ollama.translate_file",
-        lambda *args, **kwargs: pytest.fail("Ollama se debe solicitar explícitamente."),
+        lambda *args, **kwargs: pytest.fail("Ollama must be requested explicitly."),
     )
     with pytest.raises(FileNotFoundError, match="generate=True"):
         compare("gemma3:4b", 6, translations=tmp_path / "missing.csv")

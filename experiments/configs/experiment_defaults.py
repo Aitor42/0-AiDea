@@ -1,5 +1,7 @@
 """Hiperparámetros de referencia de los bancos de experimentos."""
 
+from nli_project.config import RANDOM_FOREST_PARAMS
+
 # Especificaciones de hiperparámetros por algoritmo. No incluyen la semilla:
 # la semilla global se inyecta al construir cada pipeline. ``hidden_layer_sizes``
 # va como lista JSON y ``build_classifier`` la normaliza a tupla para MLP.
@@ -8,14 +10,7 @@ CLASSIFIER_SPECS = {
     "complement_nb": {"alpha": 3.0, "norm": True, "fit_prior": False},
     "bernoulli_nb": {"alpha": 1.0, "fit_prior": False},
     "decision_tree": {"max_depth": 20, "min_samples_leaf": 5},
-    "random_forest": {
-        "n_estimators": 1000,
-        "max_depth": 50,
-        "min_samples_leaf": 5,
-        "min_samples_split": 5,
-        "max_features": "sqrt",
-        "criterion": "gini",
-    },
+    "random_forest": dict(RANDOM_FOREST_PARAMS),
     "knn": {"n_neighbors": 50, "weights": "distance", "metric": "cosine"},
     "mlp": {
         "hidden_layer_sizes": [512],

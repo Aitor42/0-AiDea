@@ -118,6 +118,24 @@ class NLIDatasetBuilder:
             },
         }
 
+    @classmethod
+    def from_config(cls, builder_config: Optional[Mapping[str, Any]] = None) -> "NLIDatasetBuilder":
+        """Crea el builder con la configuración central de ``nli_project.config``.
+
+        ``builder_config`` permite sobrescribir total o parcialmente
+        ``config.BUILDER_CONFIG`` sin duplicar valores en los cuadernos.
+        """
+        from nli_project import config
+
+        merged = dict(config.BUILDER_CONFIG)
+        if builder_config:
+            for section, values in builder_config.items():
+                merged[section] = {**merged.get(section, {}), **values}
+        return cls(
+            preprocessor_params=merged.get("preprocessor"),
+            vectorizer_params=merged.get("vectorizer"),
+        )
+
 # Se recomienda conservar una misma instancia de builder entre train y val.
 def build_dataset(dataframe, mode: str = "train", *, builder: NLIDatasetBuilder):
     """Construye los vectores usando una instancia persistente de NLIDatasetBuilder.

@@ -28,8 +28,7 @@ def test_translated_variant_uses_translated_tokens_and_original_groups(tmp_path)
     translated = translate_dataframe(raw, Translator())
     variant, = materialize_variants(translated, tmp_path / "variants",
         base_params={"columns": ["premise_translated", "hypothesis_translated"]},
-        variants=[{"name": "tokens", "params": {"use_pos": False, "reduction": "none"}}],
-        cache_dir=tmp_path / "cache")
+        variants=[{"name": "tokens", "params": {"use_pos": False, "reduction": "none"}}])
     frame = load_processed_dataset(Path(variant["dataset_path"]))
     assert frame.premise_processed.iloc[0] == ["a", "cat"]
     assert frame.premise.iloc[0] == "Un gato"
@@ -68,48 +67,19 @@ def test_grouped_comparison_rejects_changed_original_premise(tmp_path):
         )
 
 
-def test_matrix_reuses_only_identical_complete_runs(tmp_path, synthetic_pairs_small, monkeypatch):
+def test_matrix_writes_a_run_to_the_requested_directory(tmp_path, synthetic_pairs_small):
     dataset = tmp_path / "train.pkl"
     frame = synthetic_pairs_small
     frame.to_pickle(dataset)
-    output = tmp_path / "runs"
-
-    def run(**overrides):
-        return run_matrix(
-            [("original", dataset)], {"count": {"method": "count"}},
-            ["naive_bayes"], output, n_splits=2, select_k=None, reuse=True,
-            **overrides,
-        )
-
-    first, = run()
-    assert not first["use_pos_features"] and not first["use_relation_features"]
-    with monkeypatch.context() as context:
-        context.setattr(
-            "experiments.scripts.run_experiment_matrix.cross_validate",
-            lambda *args, **kwargs: pytest.fail("Se repitió un resultado completo."),
-        )
-        assert run()[0]["experiment_id"] == first["experiment_id"]
-
-    assert run(use_relation_features=True)[0]["use_relation_features"]
-    frame.assign(premise_processed="different sample").to_pickle(dataset)
-    run()
-    assert len(list(output.glob("*/results.json"))) == 3
-
-
-def test_matrix_does_not_publish_interrupted_results(tmp_path, synthetic_pairs_small, monkeypatch):
-    dataset = tmp_path / "train.pkl"
-    synthetic_pairs_small.to_pickle(dataset)
     output = tmp_path / "run"
-    args = ([("original", dataset)], {"count": {"method": "count"}}, ["naive_bayes"], output)
-
-    def interrupt(*args, **kwargs):
-        raise KeyboardInterrupt
-
-    with monkeypatch.context() as context:
-        context.setattr("experiments.scripts.run_experiment_matrix.cross_validate", interrupt)
-        with pytest.raises(KeyboardInterrupt):
-            run_matrix(*args, n_splits=2, select_k=None)
-
-    assert not output.exists()
-    assert not list(tmp_path.glob(".matrix-*"))
-    assert run_matrix(*args, n_splits=2, select_k=None)
+    first, = run_matrix(
+        [("original", dataset)], {"count": {"method": "count"}},
+        ["naive_bayes"], output, n_splits=2, select_k=None,
+    )
+    assert not first["use_pos_features"] and not first["use_relation_features"]
+    assert (output / "results.json").is_file()
+    with pytest.raises(FileExistsError):
+        run_matrix(
+            [("original", dataset)], {"count": {"method": "count"}},
+            ["naive_bayes"], output, n_splits=2, select_k=None,
+        )

@@ -1,4 +1,4 @@
-"""Generate and cache reproducible NLI preprocessing variants.
+"""Generate comparable NLI preprocessing variants.
 
 Each variant changes discrete preprocessor settings. Vectorization stays
 separate so the pipeline fits vocabulary and IDF within each training fold.
@@ -9,8 +9,6 @@ from __future__ import annotations
 import hashlib
 import itertools
 import json
-import os
-import tempfile
 from pathlib import Path
 from typing import Iterable, Mapping
 
@@ -196,17 +194,6 @@ def _dataframe_digest(frame: pd.DataFrame) -> str:
     return hasher.hexdigest()
 
 
-def _atomic_json(path: Path, value: object) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=path.parent, suffix=".tmp", delete=False
-    ) as temporary:
-        json.dump(value, temporary, ensure_ascii=False, indent=2, sort_keys=True)
-        temporary.write("\n")
-        temporary_path = Path(temporary.name)
-    os.replace(temporary_path, path)
-
-
 def _validate_materialized(source: pd.DataFrame, processed: pd.DataFrame) -> None:
     """Check row alignment and confirm that the original data is preserved."""
     if len(processed) != len(source):
@@ -240,12 +227,9 @@ def materialize_variants(
     *,
     base_params: Mapping | None = None,
     variants: Iterable[Mapping] | None = None,
-    cache_dir: str | Path = "experiments/.local/preprocessed",
 ) -> list[dict]:
     """Preprocess each variant and return metadata with its dataset path.
 
-    Load the official training data when no DataFrame is supplied. Reuse the
-    preprocessing cache and key the output by configuration and input contents.
     Pickle preserves token lists and POS tags.
     """
     from nli_project.preprocessing.preprocessing import preprocess_partition
@@ -275,60 +259,16 @@ def materialize_variants(
             "dataset_path": str(dataset_path),
             "source_columns": [str(column) for column in source.columns],
         }
-        if dataset_dir.exists():
-            if not manifest_path.exists() or not dataset_path.exists():
-                raise ValueError(
-                    f"Directorio de variante incompleto. Se conserva para revisión: {dataset_dir}"
-                )
-            existing = json.loads(manifest_path.read_text(encoding="utf-8"))
-            if existing.get("schema_version") != 1:
-                raise ValueError(f"Versión de manifest no compatible: {manifest_path}")
-            saved = existing.get("dataset", {})
-            if (
-                saved.get("variant_id") != metadata["variant_id"]
-                or saved.get("params") != json.loads(_canonical_json(metadata["params"]))
-                or saved.get("source_digest") != source_digest
-                or saved.get("source_columns") != metadata["source_columns"]
-                or saved.get("n_rows") != len(source)
-            ):
-                raise ValueError(f"El artefacto existente no coincide. Se conserva: {dataset_dir}")
-            _validate_materialized(source, pd.read_pickle(dataset_path))
-            results.append(metadata)
-            continue
-
-        processed = preprocess_partition(
-            source,
-            preprocessor_params=variant["params"],
-            cache_dir=cache_dir,
-        )
+        processed = preprocess_partition(source, preprocessor_params=variant["params"])
         _validate_materialized(source, processed)
-
-        try:
-            with tempfile.TemporaryDirectory(prefix=".variant-", dir=root) as staging:
-                staging_dir = Path(staging)
-                processed.to_pickle(staging_dir / "dataset.pkl")
-                _atomic_json(
-                    staging_dir / "manifest.json",
-                    {"schema_version": 1, "dataset": metadata},
-                )
-                os.replace(staging_dir, dataset_dir)
-        except OSError:
-            # Reuse another run's output only if the completed artifact is valid.
-            if not dataset_dir.exists() or not manifest_path.exists() or not dataset_path.exists():
-                raise
-            saved = json.loads(manifest_path.read_text(encoding="utf-8"))
-            saved_dataset = saved.get("dataset", {})
-            if (
-                saved_dataset.get("variant_id") != metadata["variant_id"]
-                or saved_dataset.get("params")
-                != json.loads(_canonical_json(metadata["params"]))
-                or saved_dataset.get("source_digest") != source_digest
-                or saved_dataset.get("source_columns") != metadata["source_columns"]
-                or saved_dataset.get("n_rows") != len(source)
-            ):
-                raise
-            _validate_materialized(source, pd.read_pickle(dataset_path))
+        dataset_dir.mkdir(exist_ok=True)
+        processed.to_pickle(dataset_path)
+        manifest_path.write_text(
+            json.dumps({"schema_version": 1, "dataset": metadata}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
         results.append(metadata)
+
     return results
 
 

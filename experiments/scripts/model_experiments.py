@@ -1,20 +1,7 @@
-"""Maquinaria común de los bancos de experimentos por clasificador.
+"""Funciones para ejecutar bancos de experimentos por clasificador.
 
-Este módulo extrae de ``rf_experiments.py`` el protocolo y las utilidades que
-comparten todos los modelos del catálogo de ``classifiers.py``, de modo que
-cada algoritmo tenga su propio banco sin repetir la infraestructura:
-
-- ``naive_bayes_experiments.py``
-- ``complement_nb_experiments.py``
-- ``bernoulli_nb_experiments.py``
-- ``decision_tree_experiments.py``
-- ``knn_experiments.py``
-- ``mlp_experiments.py``
-- ``xgboost_experiments.py``
-- ``catboost_experiments.py``
-- ``lightgbm_experiments.py``
-
-El Random Forest conserva su banco histórico ``rf_experiments.py``.
+Los modelos comparten el protocolo y mantienen sus variantes en
+``experiments.configs.model_variants``. Random Forest conserva su banco histórico.
 
 Protocolo (idéntico al del Random Forest):
 
@@ -30,26 +17,21 @@ Protocolo (idéntico al del Random Forest):
   ``experiments/.local/preprocessed`` por hash de configuración y datos, así que
   cambiar solo el clasificador no vuelve a etiquetar el corpus.
 
-Uso (desde la raíz del proyecto):
-
-    python -m experiments.scripts.knn_experiments --list
-    python -m experiments.scripts.knn_experiments k_25 k_50
-    python -m experiments.scripts.knn_experiments            # todos los experimentos del banco
 """
 
 from __future__ import annotations
 
 import gc
 import json
-import sys
 import time
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[2]
 
 import pandas as pd
 
 from experiments.configs.experiment_defaults import CLASSIFIER_SPECS
+from experiments.configs.model_variants import MODEL_VARIANTS
+
+from nli_project import config
 
 from nli_project.preprocessing.preprocessing import (
     PREPROCESSING_PARAMS,
@@ -66,7 +48,6 @@ from nli_project.data.dataset import (
 )
 
 # Caché de preprocesado compartida con el banco del Random Forest.
-CACHE = ROOT / "experiments/.local/preprocessed"
 
 # Random Forest conserva su banco histórico.
 BASELINE_SPECS = {
@@ -118,11 +99,11 @@ def vec_params(**overrides) -> dict:
 
 def results_path(model: str) -> Path:
     """Ruta del JSONL de resultados del banco de un modelo."""
-    return ROOT / "experiments/.local/classical_models" / model / "experiments.jsonl"
+    return config.EXPERIMENTS_LOCAL_DIR / "classical_models" / model / "experiments.jsonl"
 
 
 def history_path(model: str) -> Path:
-    return ROOT / "experiments/results/classical_models" / model / "experiments.jsonl"
+    return config.EXPERIMENTS_RESULTS_DIR / "classical_models" / model / "experiments.jsonl"
 
 
 def load_results(model: str) -> pd.DataFrame:
@@ -177,7 +158,7 @@ def run(
     seed = int(spec.get("seed", 42))
 
     started = time.perf_counter()
-    processed = preprocess_partition(train, prep, cache_dir=CACHE)
+    processed = preprocess_partition(train, prep)
     preprocess_seconds = time.perf_counter() - started
 
     pipeline = build_pipeline(
@@ -247,45 +228,5 @@ def run(
     return result
 
 
-def run_cli(model: str, experiments: dict, argv=None) -> list[dict]:
-    """Punto de entrada de los scripts: ``--list`` o los nombres pedidos.
-
-    Args:
-        model: Nombre corto del clasificador del banco.
-        experiments: Registro ``{nombre: spec}`` del banco.
-        argv: Argumentos de línea de órdenes; por defecto ``sys.argv[1:]``.
-
-    Returns:
-        Lista de resultados en el orden de ejecución (vacía con ``--list``).
-
-    Raises:
-        SystemExit: Si se pide un experimento que no existe en el registro.
-    """
-    argv = list(sys.argv[1:] if argv is None else argv)
-
-    if "--list" in argv:
-        print(f"{len(experiments)} experimentos de {model}:")
-        for name, spec in experiments.items():
-            print(f"  {name:28s} {spec.get('note', '')}")
-        return []
-
-    names = [arg for arg in argv if not arg.startswith("--")]
-    if not names:
-        names = list(experiments)
-
-    unknown = [name for name in names if name not in experiments]
-    if unknown:
-        raise SystemExit(
-            f"experimento desconocido en {model}: {unknown[0]!r}. "
-            f"Usa --list para ver los disponibles."
-        )
-
-    df = load_train_data(ROOT / "experiments/data/train.csv")
-    train, _ = make_split(df, val_size=0.2, seed=42)
-    del df
-
-    out = []
-    for name in names:
-        print(f"== {model}:{name} ==", flush=True)
-        out.append(run(name, model, train, experiments[name]))
-    return out
+def experiments_for(model: str) -> dict:
+    return {**REPRESENTATION_EXPERIMENTS, **MODEL_VARIANTS[model]}

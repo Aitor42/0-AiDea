@@ -141,7 +141,3 @@ def run() -> None:
     }, indent=2), encoding="utf-8")
     print(overall.to_string(), flush=True)
     print(pd.DataFrame(paired_rows).to_string(index=False), flush=True)
-
-
-if __name__ == "__main__":
-    run()

@@ -6,49 +6,29 @@ import time
 
 import numpy as np
 import pandas as pd
-from sklearn.base import clone
 from sklearn.feature_selection import SelectKBest, chi2
 from sklearn.metrics import confusion_matrix
 from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
 from sklearn.pipeline import FeatureUnion, Pipeline
 
+from nli_project.config import (
+    DEFAULT_VECTORIZER_COLUMNS,
+    RANDOM_FOREST_PARAMS,
+    SELECT_K_FEATURES,
+    VECTORIZER_PARAMS,
+)
 from nli_project.data.dataset import LABEL_IDS
 from nli_project.evaluation.metrics import _accuracy_and_macro_f1, _quantize_seconds
 from nli_project.models.classifiers import CLASSIFIER_NAMES, build_classifier, is_naive_bayes
 from nli_project.features.pos_features import POSRatioFeatures
 from nli_project.features.relation_features import RelationFeatures
 from nli_project.features.vectorizer import NLITextVectorizer
+from nli_project.training.trainer import GenericNLITrainer
 
-# Columnas por defecto del vectorizador cuando los datos ya están preprocesados.
-DEFAULT_VECTORIZER_COLUMNS = ("premise_processed", "hypothesis_processed")
-
-# Representación final: TF-IDF de unigramas de premisa, hipótesis y su
-# diferencia absoluta, más las features de solape léxico de ``pair_diff``.
-# ``use_pos=False`` evita fragmentar el vocabulario con el sufijo ``_POS``
-# (los tags siguen disponibles para ``POSRatioFeatures``).
-VECTORIZER_PARAMS = {
-    "method": "pair_diff",
-    "columns": DEFAULT_VECTORIZER_COLUMNS,
-    "min_df": 5,
-    "word_ngram_range": (1, 1),
-    "use_pos": False,
-}
-
-# Número de características que conserva ``SelectKBest(chi2)``. Con
-# ``min_df=5`` el vocabulario ronda las 20.000 features; k=300 elimina el
-# ruido y es el óptimo medido en validación cruzada. ``None`` desactiva la
-# selección (ablaciones y representaciones con signo, que chi² no admite).
-SELECT_K_FEATURES = 300
-
-# Hiperparámetros del Random Forest seleccionados en la rejilla reproducible.
-RANDOM_FOREST_PARAMS = {
-    "n_estimators": 1000,
-    "max_depth": 50,
-    "min_samples_leaf": 5,
-    "min_samples_split": 5,
-    "max_features": "sqrt",
-    "criterion": "gini",
-}
+# ``DEFAULT_VECTORIZER_COLUMNS``, ``VECTORIZER_PARAMS``,
+# ``SELECT_K_FEATURES`` y ``RANDOM_FOREST_PARAMS`` viven en
+# ``nli_project.config`` y se reexportan aquí para no romper imports
+# históricos. Ver los comentarios de ese módulo para su justificación.
 
 # Métodos del vectorizador que producen componentes con signo. ``chi2`` exige
 # entradas no negativas y la familia Naive Bayes también, así que ambos se
@@ -282,10 +262,12 @@ def cross_validate(
         y_train = y.iloc[train_idx]
         y_test = y.iloc[test_idx]
 
-        estimator = clone(pipeline)
+        trainer = GenericNLITrainer(random_state=None, verbose=False)
 
         started = time.perf_counter()
-        estimator.fit(fold_train, y_train)
+        estimator = trainer.fit_estimator(
+            pipeline, {}, (fold_train, y_train)
+        )
         fit_seconds = _quantize_seconds(time.perf_counter() - started)
 
         started = time.perf_counter()

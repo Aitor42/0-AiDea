@@ -2,7 +2,7 @@
 
 [Mapa del repositorio](../../README.md) · [Guía del proyecto](../PROJECT_GUIDE.md) · [Entorno y ejecución](../reproducibility.md)
 
-Estudio histórico de *Contradictory, My Dear Watson* para Machine Learning 2026/27 (ESI-UCLM). El [cuaderno de Random Forest](../../experiments/notebooks/random_forest_training.ipynb) conserva el entrenamiento de la configuración léxica.
+Estudio histórico de *Contradictory, My Dear Watson* para Machine Learning 2026/27 (ESI-UCLM). El [cuaderno de Random Forest](../../experiments/notebooks/random_forest_training.ipynb) conserva el entrenamiento de la configuración léxica. El cuaderno incluye su propia [preparación en Colab](../reproducibility.md#google-colab).
 
 ## Resumen de resultados
 
@@ -12,7 +12,7 @@ Estudio histórico de *Contradictory, My Dear Watson* para Machine Learning 2026
 | **TF-IDF ajustado** | **0,5146** | **0,5206 / 0,5193** |
 | Diferencia | **+6,19 pp** | **+3,92 / +3,87 pp** |
 
-La mejora léxica combina tokenización de spaCy, selección chi-cuadrado de 300 características, unigramas con `min_df=5` y rasgos de relación. Se mantuvieron los hiperparámetros del bosque.
+La mejora léxica combina tokenización de spaCy, selección chi-cuadrado de 300 características, unigramas con `min_df=5` y rasgos de relación. Mantuvimos los hiperparámetros del bosque.
 
 Con el mismo bosque y el mismo holdout, MiniLM `full` llegó a 0,6052 de accuracy y 0,6062 de macro-F1. El mejor resultado del control E5 fue 0,5660 / 0,5662 con el híbrido. El cuaderno de Random Forest conserva la configuración léxica. La entrega MiniLM de la guía usa un voto de otros clasificadores. [Comparación de embeddings](#embeddings-multilingües) · [Entrega seleccionada](../PROJECT_GUIDE.md#configuración-seleccionada-para-kaggle)
 
@@ -30,7 +30,7 @@ Con el mismo bosque y el mismo holdout, MiniLM `full` llegó a 0,6052 de accurac
 ## Protocolo
 
 - **Selección.** CV estratificada de cinco folds sobre los 9.696 pares de desarrollo. Las comparaciones emparejadas usan los mismos folds. La confirmación repite la CV con tres semillas y reporta un t-test pareado.
-- **Holdout histórico.** Los 2.424 pares reservados se usaron para evaluar las configuraciones seleccionadas. Hay solapamiento de premisas entre ese holdout y desarrollo. Con ese tamaño, el informe estimó un error estándar de alrededor de 1 pp para accuracy y tomó diferencias de unos 2 pp como referencia aproximada.
+- **Holdout histórico.** Usamos los 2.424 pares reservados para evaluar las configuraciones seleccionadas. Hay solapamiento de premisas entre ese holdout y desarrollo. Con ese tamaño estimamos un error estándar de alrededor de 1 pp para accuracy y usamos 2 pp como referencia aproximada (dos errores estándar).
 - **Ajuste por fold.** El preprocesado se guarda fila a fila. El vectorizador y `SelectKBest` se ajustan en el bloque de entrenamiento de cada fold. [Partición histórica y validación](../PROJECT_GUIDE.md#entrenamiento-validación-y-métricas)
 
 ## Ablaciones léxicas
@@ -61,7 +61,7 @@ Los bloques de relación se compararon sobre el paso 3.
 | Relación completa (14 features) | 0,5028 | +1,60 |
 
 Con la configuración final (`min_df=5` y tokens sin `_POS`) el pipeline genera
-**19.107 características**. Chi-cuadrado selecciona 300, repartidas en 287 de texto, 1 de ratios POS y 12 de relación. Los ratios POS aportaron 0,12 pp, dentro de la variación entre folds. Se conservaron por su bajo coste y para cubrir el requisito de POS del enunciado.
+**19.107 características**. Chi-cuadrado selecciona 300, repartidas en 287 de texto, 1 de ratios POS y 12 de relación. Los ratios POS aportaron 0,12 pp, dentro de la variación entre folds. Los mantuvimos por su bajo coste y para cubrir el requisito de POS del enunciado.
 
 ### Alternativas probadas
 
@@ -162,7 +162,7 @@ El inglés concentra la mayor parte de la mejora y supone alrededor del 57 % del
 
 ## Embeddings multilingües
 
-Se probó si un encoder multilingüe reducía la brecha de 13,2 pp entre el inglés (0,579) y el resto (0,447) en TF-IDF. Se conservaron el split (9.696 / 2.424) y los hiperparámetros del bosque. El encoder recibe los textos originales con puntuación y sin lematizar. Los vectores se normalizan en L2.
+Probamos si un encoder multilingüe reducía la brecha de 13,2 pp entre el inglés (0,579) y el resto (0,447) con TF-IDF. Mantuvimos la partición (9.696 / 2.424) y los hiperparámetros del bosque. El encoder recibe los textos originales con puntuación y sin lematizar. Los vectores se normalizan en L2.
 
 | Representación | Composición | Dimensiones |
 | --- | --- | ---: |
@@ -235,22 +235,27 @@ MiniLM `full` ganó 8,5 pp en holdout y redujo la brecha entre inglés y el rest
 
 ## Limitaciones y decisiones finales
 
-- **Selección.** El estudio probó unas 45 configuraciones sobre el mismo CV. El informe estimó un posible sesgo de unos 0,3 pp. La CV repetida y la mejora de 3,9 pp en el holdout aportan evidencia adicional, con el solapamiento de premisas propio de ese split.
+- **Selección.** Probamos unas 45 configuraciones sobre los mismos folds y estimamos un posible sesgo de unos 0,3 pp. Repetimos la validación cruzada y observamos una mejora de 3,9 pp en el holdout histórico, donde se repiten algunas premisas.
 - **Señales superficiales y lengua.** Parte de la mejora se asocia a las longitudes. Train y test conservan idiomas y proporciones similares, pero la transferencia de esa señal a Kaggle quedó por evaluar. Las herramientas inglesas limitan la representación de los demás idiomas.
 - **Escalas.** Chi-cuadrado puede favorecer los rasgos de relación de mayor magnitud frente a TF-IDF. La receta selecciona 300 características y ajusta en unos 2,6 s por fold frente a 5,1 s del baseline.
-- **Decisión del estudio.** Se conservó TF-IDF ajustado en el cuaderno de Random Forest. MiniLM y E5 quedaron como alternativas experimentales con distinto coste y riesgo de familiaridad con NLI. La comparación con un segundo clasificador quedó fuera del estudio de RF y se aborda en el [informe de experimentos](team_experiments.md). El enunciado pide dos algoritmos supervisados sobre los mismos ejemplos. El criterio de comparación y ajuste justificados aporta 8 de 30 puntos.
+- **Decisión del estudio.** Mantuvimos el TF-IDF ajustado en el cuaderno de Random Forest. MiniLM y E5 quedaron como alternativas experimentales con distinto coste y riesgo de familiaridad con NLI. La comparación con un segundo clasificador quedó fuera del estudio de RF y se aborda en el [informe de experimentos](team_experiments.md). El enunciado pide dos algoritmos supervisados sobre los mismos ejemplos. El criterio de comparación y ajuste justificados aporta 8 de 30 puntos.
 
 ## Reproducción
 
 ### Reproducción de TF-IDF
 
-Ejecuta los módulos desde la raíz con el [entorno del proyecto](../reproducibility.md#instalación-y-dependencias) activo y los [CSV oficiales preparados](../reproducibility.md#preparación-de-los-datos).
+Ejecuta los módulos desde la raíz con el [entorno del proyecto](../reproducibility.md#google-colab) activo y los [CSV oficiales preparados](../reproducibility.md#preparación-de-los-datos).
 
-```sh
-python -m experiments.scripts.rf_experiments --list
-python -m experiments.scripts.rf_experiments sel300_uni_spacy_rel_mindf5_noposvec
-python -m experiments.scripts.rf_confirm base sel300_uni_spacy_rel_mindf5_noposvec
-python -m experiments.scripts.rf_summary
+```python
+from nli_project import config
+from nli_project.data.dataset import load_train_data, make_split
+from experiments.scripts.rf_experiments import EXPERIMENTS, run
+from experiments.scripts.rf_confirm import confirm
+
+train, _ = make_split(load_train_data(config.TRAIN_CSV), val_size=0.2, seed=42)
+name = "sel300_uni_spacy_rel_mindf5_noposvec"
+run(name, train, **EXPERIMENTS[name])
+confirm(("base", name))
 ```
 
 | Artefacto archivado | Contenido |
@@ -263,13 +268,16 @@ Los módulos escriben los resultados nuevos en `experiments/.local/random_forest
 
 ### Reproducción de embeddings
 
-Ejecuta primero las celdas de preprocesado del [cuaderno de Random Forest](../../experiments/notebooks/random_forest_training.ipynb). El banco completo lee esas particiones de `experiments/.local/preprocessed/`. El ejecutor puede usar pesos locales para MiniLM y guarda su caché y resultados en `experiments/.local/embeddings/` y `experiments/.local/random_forest/embeddings/`, respectivamente.
+El ejecutor puede usar pesos locales para MiniLM y guarda los embeddings y resultados en `experiments/.local/embeddings/` y `experiments/.local/random_forest/embeddings/`, respectivamente.
 
-```sh
-python -m experiments.scripts.rf_embeddings --checkpoint RUTA_AL_CHECKPOINT
+```python
+from pathlib import Path
+from experiments.scripts.rf_embeddings import run
+
+run(checkpoint=Path("experiments/.local/minilm-checkpoint"))
 ```
 
-Para el control E5, ejecuta `python -m experiments.scripts.rf_embeddings intfloat/multilingual-e5-small` con la variable de entorno `EMB_PREFIX` ajustada a `query: ` (incluido el espacio final). [Configuración archivada de E5](../../experiments/results/random_forest/embeddings/rf_embeddings_results_intfloat__multilingual-e5-small.json)
+Para el control E5, usa `run("intfloat/multilingual-e5-small", prefix="query: ")`. [Configuración archivada de E5](../../experiments/results/random_forest/embeddings/rf_embeddings_results_intfloat__multilingual-e5-small.json)
 
 El entorno histórico usó Python 3.14, `sentence-transformers` 6.3.0, `transformers` 5.15.0, `tokenizers` 0.22.2, `huggingface-hub` 1.28.0 y `torch` 2.15.0 en CPU.
 

@@ -1,29 +1,8 @@
-"""Experimento controlado de embeddings para el Random Forest de NLI.
-
-Compara, sobre el mismo split holdout que el modelo final, la representación
-TF-IDF de ``pair_diff`` con varias representaciones densas construidas a partir
-de un sentence transformer multilingüe. Todo se evalúa con el mismo Random
-Forest (sin tocar hiperparámetros salvo un diagnóstico de ``max_features``).
-
-El objetivo es responder a una pregunta concreta: ¿los embeddings recuperan
-parte de la brecha entre inglés y el resto de lenguas? Por eso cada variante
-se mide en accuracy/F1 global y separada por lengua.
-
-El script es autocontenido: replica el split de ``training.make_split`` y lee
-las particiones preprocesadas de la caché de ``experiments/.local/preprocessed`` (no
-necesita spaCy ni ``training.py``). Los embeddings se cachean en
-``experiments/.local/embeddings`` y los resultados se guardan en
-``rf_embeddings_results.json``.
-
-Uso:
-    .venv/bin/python -m experiments.scripts.rf_embeddings [modelo_sentence_transformers]
-"""
+"""Comparación de TF-IDF y embeddings multilingües con el mismo Random Forest."""
 
 from __future__ import annotations
 
-import argparse
 import json
-import os
 import time
 from pathlib import Path
 
@@ -36,50 +15,21 @@ from sklearn.feature_selection import SelectKBest, chi2, f_classif
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.pipeline import FeatureUnion
 
+from nli_project.config import HISTORICAL_EMBEDDINGS_DIR
 from nli_project.data.dataset import load_train_data, make_split
+from nli_project.preprocessing.preprocessing import PREPROCESSING_PARAMS, preprocess_partition
 from nli_project.training.training import RANDOM_FOREST_PARAMS, SELECT_K_FEATURES, VECTORIZER_PARAMS
 from nli_project.features.pos_features import POSRatioFeatures
 from nli_project.features.relation_features import RelationFeatures
 from nli_project.features.vectorizer import NLITextVectorizer
 
 ROOT = Path(__file__).resolve().parents[2]
-CACHE_DIR = ROOT / "experiments/.local/embeddings"
-PREPROCESSED_DIR = ROOT / "experiments/.local/preprocessed"
+CACHE_DIR = HISTORICAL_EMBEDDINGS_DIR
 RESULTS_PATH_PREFIX = "rf_embeddings_results"
 DEFAULT_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
-# Prefijo opcional para modelos que lo exigen (E5 recomienda "query: " tanto
-# para la premisa como para la hipótesis en similitud simétrica).
-EMB_PREFIX = os.environ.get("EMB_PREFIX", "")
-
-# Configuración del banco RF y clave de la caché léxica.
+# Configuración del banco RF.
 SELECT_K = SELECT_K_FEATURES
-PREPROCESSING_KEY = {
-    "tokenizer": "spacy",
-    "reduction": "spacy_lemma",
-    "use_pos": True,
-    "stopword_method": "none",
-}
-def find_processed(ids: list[int]) -> pd.DataFrame:
-    """Busca en la caché la partición preprocesada que corresponde a ``ids``."""
-    for path in sorted(PREPROCESSED_DIR.glob("*.pkl")):
-        try:
-            frame = pd.read_pickle(path)
-        except Exception:
-            continue
-        if not isinstance(frame, pd.DataFrame) or "premise_processed" not in frame:
-            continue
-        if frame["id"].tolist() != ids:
-            continue
-        config = frame["preprocessing_config"].iloc[0]
-        if isinstance(config, str):
-            config = json.loads(config)
-        if all(config.get(key) == value for key, value in PREPROCESSING_KEY.items()):
-            return frame
-    raise FileNotFoundError(
-        "No hay partición preprocesada en artifacts/preprocessed para este "
-        "split; ejecuta antes el notebook o training.py."
-    )
 
 
 def _rf(**overrides):
@@ -126,13 +76,13 @@ def _load_model(model_name: str):
     return model
 
 
-def encode(model, texts, cache_path: Path) -> np.ndarray:
+def encode(model, texts, cache_path: Path, prefix: str = "") -> np.ndarray:
     """Codifica textos (normalizados en L2) con caché en disco."""
     if cache_path.exists():
         return np.load(cache_path)
     start = time.perf_counter()
     embeddings = model.encode(
-        [EMB_PREFIX + str(text) for text in texts],
+        [prefix + str(text) for text in texts],
         batch_size=64,
         convert_to_numpy=True,
         normalize_embeddings=True,
@@ -147,30 +97,27 @@ def encode(model, texts, cache_path: Path) -> np.ndarray:
     return embeddings
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("model", nargs="?", default=DEFAULT_MODEL)
-    parser.add_argument("--cache-only", action="store_true", help="Generar solo los embeddings.")
-    parser.add_argument("--checkpoint", type=Path, help="Cargar los pesos desde un directorio local.")
-    args = parser.parse_args()
-    model_name = args.model
+def run(model_name=DEFAULT_MODEL, checkpoint: Path | None = None, prefix: str = "",
+        cache_only: bool = False):
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     slug = model_name.replace("/", "__")
+    if prefix:
+        slug += "__prefix_" + prefix.strip().replace(" ", "_")
 
     df = load_train_data(ROOT / "experiments/data/train.csv")
     train_df, val_df = make_split(df)
-    if args.cache_only:
-        model = _load_model(str(args.checkpoint) if args.checkpoint else model_name)
+    if cache_only:
+        model = _load_model(str(checkpoint) if checkpoint else model_name)
         for split, frame in (("train", train_df), ("val", val_df)):
             for column, suffix in (("premise", "p"), ("hypothesis", "h")):
-                encode(model, frame[column], CACHE_DIR / f"{slug}_{split}_{suffix}.npy")
-        return
+                encode(model, frame[column], CACHE_DIR / f"{slug}_{split}_{suffix}.npy", prefix)
+        return None
     ytr, yva = train_df["label"].to_numpy(), val_df["label"].to_numpy()
     english = val_df["lang_abv"].to_numpy() == "en"
 
     results = {
         "model": model_name,
-        "prefix": EMB_PREFIX,
+        "prefix": prefix,
         "n_train": int(len(train_df)),
         "n_val": int(len(val_df)),
         "rows": [],
@@ -178,8 +125,8 @@ def main() -> None:
 
     # 1. Referencia: TF-IDF pair_diff + POS + relación + chi2 + RF.
     start = time.perf_counter()
-    train_proc = find_processed(train_df["id"].tolist())
-    val_proc = find_processed(val_df["id"].tolist())
+    train_proc = preprocess_partition(train_df, PREPROCESSING_PARAMS)
+    val_proc = preprocess_partition(val_df, PREPROCESSING_PARAMS)
     features = FeatureUnion(
         [
             ("text", NLITextVectorizer(**VECTORIZER_PARAMS, random_state=42)),
@@ -206,11 +153,11 @@ def main() -> None:
 
     # 2. Embeddings de texto crudo (sin lematizar).
     model_start = time.perf_counter()
-    model = _load_model(str(args.checkpoint) if args.checkpoint else model_name)
-    ep_tr = encode(model, train_df["premise"], CACHE_DIR / f"{slug}_train_p.npy")
-    eh_tr = encode(model, train_df["hypothesis"], CACHE_DIR / f"{slug}_train_h.npy")
-    ep_va = encode(model, val_df["premise"], CACHE_DIR / f"{slug}_val_p.npy")
-    eh_va = encode(model, val_df["hypothesis"], CACHE_DIR / f"{slug}_val_h.npy")
+    model = _load_model(str(checkpoint) if checkpoint else model_name)
+    ep_tr = encode(model, train_df["premise"], CACHE_DIR / f"{slug}_train_p.npy", prefix)
+    eh_tr = encode(model, train_df["hypothesis"], CACHE_DIR / f"{slug}_train_h.npy", prefix)
+    ep_va = encode(model, val_df["premise"], CACHE_DIR / f"{slug}_val_p.npy", prefix)
+    eh_va = encode(model, val_df["hypothesis"], CACHE_DIR / f"{slug}_val_h.npy", prefix)
     encode_seconds = time.perf_counter() - model_start
     results["encode_seconds"] = float(round(encode_seconds, 1))
     results["embedding_dim"] = int(ep_tr.shape[1])
@@ -304,7 +251,3 @@ def main() -> None:
         json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8"
     )
     print(f"\nresultados: {results_path}")
-
-
-if __name__ == "__main__":
-    main()

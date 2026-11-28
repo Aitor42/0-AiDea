@@ -47,5 +47,5 @@ def write_submission(ids, predictions, path: str | Path) -> pd.DataFrame:
     )
     submission_path = Path(path)
     submission_path.parent.mkdir(parents=True, exist_ok=True)
-    submission.to_csv(submission_path, index=False)
+    submission.to_csv(submission_path, index=False, lineterminator="\n")
     return submission

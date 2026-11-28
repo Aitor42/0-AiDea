@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import pytest
+import pandas as pd
+from sklearn.dummy import DummyClassifier
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import FunctionTransformer
 
 from experiments.scripts.run_algorithm_comparison import (
     CLASSIFIER_SPECS,
     DEFAULT_CLASSIFIERS,
     comparison_pipelines,
-    parse_args,
+    comparison_rows,
     select_tuned,
     select_winner,
+    tuning_rows,
     tuning_grid,
 )
 
@@ -46,6 +51,71 @@ def test_comparison_pipelines_reject_unknown_names():
         comparison_pipelines({"method": "count"}, classifiers=["not-real"])
 
 
+def test_comparison_rows_uses_generic_trainer_and_grouped_folds():
+    frame = pd.DataFrame({
+        "premise": [f"p{i}" for i in range(12) for _ in range(2)],
+        "value": range(24),
+        "label": [0, 1] * 12,
+    })
+    pipeline = Pipeline([
+        ("features", FunctionTransformer(validate=False)),
+        ("classifier", DummyClassifier(strategy="most_frequent")),
+    ])
+
+    rows = comparison_rows(
+        frame,
+        {"random_forest": pipeline},
+        n_splits=3,
+        seed=23,
+        group_by_premise=True,
+    )
+
+    assert rows[0]["n_splits"] == 3
+    assert rows[0]["seed"] == 23
+    assert rows[0]["accuracy_mean"] == pytest.approx(0.5)
+
+
+def test_tuning_rows_evaluates_exact_parameter_configurations(monkeypatch):
+    frame = pd.DataFrame({
+        "premise": [f"p{i}" for i in range(18)],
+        "value": range(18),
+        "label": [0, 1, 2] * 6,
+    })
+
+    def build_dummy_pipeline(*args, **kwargs):
+        from sklearn.dummy import DummyClassifier
+
+        return Pipeline([
+            ("features", FunctionTransformer(validate=False)),
+            ("classifier", DummyClassifier()),
+        ])
+
+    monkeypatch.setattr(
+        "experiments.scripts.run_algorithm_comparison.build_pipeline",
+        build_dummy_pipeline,
+    )
+    rows = tuning_rows(
+        frame,
+        "dummy",
+        {"method": "count"},
+        grid=[
+            {"strategy": "most_frequent"},
+            {"strategy": "prior"},
+        ],
+        n_splits=3,
+        seed=5,
+        select_k=None,
+    )
+
+    assert len(rows) == 2
+    assert {row["classifier_params"] for row in rows} == {
+        '{"strategy": "most_frequent"}',
+        '{"strategy": "prior"}',
+    }
+    assert all(row["n_splits"] == 3 for row in rows)
+    assert all(0 <= row["accuracy_mean"] <= 1 for row in rows)
+
+
 def test_select_winner_breaks_ties_by_f1_then_name():
     rows = [
         {"classifier": "b", "accuracy_mean": 0.5, "macro_f1_mean": 0.4},
@@ -79,14 +149,3 @@ def test_select_tuned_prefers_higher_accuracy():
     ]
 
     assert select_tuned(rows)["classifier_params"] == '{"a": 2}'
-
-
-def test_cli_maps_zero_select_k_to_none_and_parses_classifier_list():
-    args = parse_args(["--select-k", "0", "--classifiers", "random_forest,xgboost"])
-
-    assert args.select_k is None
-    assert args.classifiers == ["random_forest", "xgboost"]
-
-
-def test_cli_all_selects_the_whole_catalog():
-    assert parse_args(["--classifiers", "all"]).classifiers is None

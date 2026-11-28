@@ -1,37 +1,7 @@
-"""Comparación de algoritmos sobre la configuración ganadora del proyecto.
-
-Bloque 2 del estudio: evalúa con validación cruzada estratificada los
-algoritmos vistos en teoría y práctica —Naive Bayes, árboles de decisión,
-métodos de ensemble (Random Forest), kNN, redes feedforward (MLP)— y los tres
-gradient boosting del enunciado (XGBoost, CatBoost y LightGBM) sobre el mismo
-split, el mismo preprocesado y la misma representación que el modelo final de
-``training.py``. Del ganador deja evidencias reproducibles: tabla comparativa,
-tuning opcional sobre los mismos folds, evaluación holdout (métricas, tabla por
-lengua y matriz de confusión), submission sobre ``test.csv`` y un
-``final_config.json`` con el nombre corto del clasificador y sus parámetros.
-
-Decisiones de diseño relevantes:
-
-- Mismos folds y misma semilla para todos los algoritmos: la única variable de
-  la comparación es el clasificador (con su especificación en
-  ``CLASSIFIER_SPECS``). El vocabulario, el IDF, las features auxiliares y la
-  selección chi² se ajustan dentro de cada fold, sin fugas.
-- El ganador se marca con ``select_winner`` (mayor ``accuracy_mean``,
-  desempate por ``macro_f1_mean`` y, en último caso, por nombre), sin
-  reevaluar nada.
-- El catálogo incluye los boosting externos, que se importan de forma perezosa
-  en ``classifiers.build_classifier``; si un paquete no está instalado, solo
-  falla ese algoritmo. Se puede acotar con ``--classifiers``.
-
-Uso:
-    .venv/bin/python -m experiments.scripts.run_algorithm_comparison
-    .venv/bin/python -m experiments.scripts.run_algorithm_comparison --classifiers random_forest,xgboost
-    .venv/bin/python -m experiments.scripts.run_algorithm_comparison --skip-holdout --skip-submission
-"""
+"""Comparación de clasificadores con la misma representación y los mismos folds."""
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -42,9 +12,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 from sklearn.base import clone  # noqa: E402
-from sklearn.model_selection import StratifiedKFold  # noqa: E402
 from sklearn.pipeline import FeatureUnion, Pipeline  # noqa: E402
 
+from nli_project import config  # noqa: E402
 from nli_project.models.classifiers import CLASSIFIER_NAMES  # noqa: E402
 from experiments.configs.experiment_defaults import CLASSIFIER_SPECS  # noqa: E402
 from nli_project.data.dataset import LABEL_NAMES, load_train_data, make_split  # noqa: E402
@@ -53,6 +23,10 @@ from nli_project.evaluation.reporting import save_json  # noqa: E402
 from nli_project.preprocessing.preprocessing import preprocess_partition  # noqa: E402
 from nli_project.submission.csv_output import write_submission  # noqa: E402
 from nli_project.training.training import build_pipeline, cross_validate  # noqa: E402
+from nli_project.training.trainer import (  # noqa: E402
+    GenericNLITrainer,
+    dataframe_cv_folds,
+)
 
 # Catálogo evaluado por defecto: los nombres de ``CLASSIFIER_SPECS`` en orden
 # (sin el alias ``multinomial_nb`` de ``classifiers.CLASSIFIER_NAMES``).
@@ -162,10 +136,7 @@ def comparison_rows(
     rows: list[dict] = []
     for name, pipeline in pipelines.items():
         summary = cross_validate(
-            df,
-            pipeline,
-            n_splits=n_splits,
-            seed=seed,
+            df, pipeline, n_splits=n_splits, seed=seed,
             group_by_premise=group_by_premise,
         )["summary"]
         select_step = pipeline.named_steps.get("select")
@@ -264,10 +235,10 @@ def tuning_rows(
 ) -> list[dict]:
     """Valida cruzadamente cada config de la rejilla de un clasificador."""
     configs = grid if grid is not None else tuning_grid(classifier)
-    # Mismo splitter que ``cross_validate`` (sin agrupar): el fold de train más
-    # pequeño acota las configs de kNN evaluables.
-    splitter = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
-    min_train = min(len(train_idx) for train_idx, _ in splitter.split(df, df["label"]))
+    folds = dataframe_cv_folds(
+        df, n_splits=n_splits, seed=seed, group_by_premise=group_by_premise
+    )
+    min_train = min(len(y_train) for (_, y_train), _ in folds)
     evaluable = [
         config
         for config in configs
@@ -287,25 +258,34 @@ def tuning_rows(
                 seen.add(key)
                 evaluable.append(config)
 
+    base_pipeline = build_pipeline(
+        dict(vectorizer_params),
+        classifier=classifier,
+        select_k=select_k,
+        use_pos_features=use_pos_features,
+        use_relation_features=use_relation_features,
+        random_state=random_state,
+    )
+    parameter_grid = [
+        {f"classifier__{key}": value for key, value in config.items()}
+        for config in evaluable
+    ]
+    trained = GenericNLITrainer(
+        scoring="accuracy", random_state=random_state, verbose=False
+    ).fit(
+        base_pipeline,
+        parameter_grid,
+        (df, df["label"]),
+        folds,
+        refit=False,
+    )
     rows: list[dict] = []
-    for config in evaluable:
-        pipeline = build_pipeline(
-            dict(vectorizer_params),
-            classifier=classifier,
-            classifier_params=config,
-            select_k=select_k,
-            use_pos_features=use_pos_features,
-            use_relation_features=use_relation_features,
-            random_state=random_state,
-        )
-        summary = cross_validate(
-            df,
-            pipeline,
-            n_splits=n_splits,
-            seed=seed,
-            group_by_premise=group_by_premise,
-        )["summary"]
-        select_step = pipeline.named_steps.get("select")
+    for result in trained["cv_results"].to_dict(orient="records"):
+        config = {
+            key.removeprefix("classifier__"): value
+            for key, value in result["params"].items()
+        }
+        select_step = base_pipeline.named_steps.get("select")
         rows.append(
             {
                 "experiment_id": f"tuning__{classifier}__{_tuning_slug(config)}",
@@ -315,14 +295,14 @@ def tuning_rows(
                 ),
                 "select_k": select_step.k if select_step is not None else None,
                 "use_pos_features": isinstance(
-                    pipeline.named_steps["features"], FeatureUnion
+                    base_pipeline.named_steps["features"], FeatureUnion
                 ),
-                "accuracy_mean": summary["accuracy_mean"],
-                "accuracy_std": summary["accuracy_std"],
-                "macro_f1_mean": summary["macro_f1_mean"],
-                "macro_f1_std": summary["macro_f1_std"],
-                "fit_seconds_mean": summary["fit_seconds_mean"],
-                "predict_seconds_mean": summary["predict_seconds_mean"],
+                "accuracy_mean": result["mean_val_accuracy"],
+                "accuracy_std": result["std_val_accuracy"],
+                "macro_f1_mean": result["mean_val_f1_macro"],
+                "macro_f1_std": result["std_val_f1_macro"],
+                "fit_seconds_mean": result["fit_seconds_mean"],
+                "predict_seconds_mean": result["predict_seconds_mean"],
                 "n_splits": int(n_splits),
                 "seed": int(seed),
             }
@@ -381,101 +361,47 @@ def plot_confusion_matrix(confusion, path: Path) -> None:
     plt.close(fig)
 
 
-def parse_args(argv=None) -> argparse.Namespace:
-    """Define y parsea los argumentos de línea de comandos."""
-    parser = argparse.ArgumentParser(
-        description=(
-            "Compara los algoritmos del enunciado (y los tres boosting) con "
-            "validación cruzada sobre la configuración final del proyecto."
-        )
-    )
-    parser.add_argument("--train-path", default="experiments/data/train.csv")
-    parser.add_argument("--test-path", default="experiments/data/test.csv")
-    parser.add_argument("--output-dir", default="experiments/.local/classical_models/algorithm_comparison")
-    parser.add_argument("--artifacts-dir", default="experiments/.local")
-    parser.add_argument("--val-size", type=float, default=0.2)
-    parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--n-splits", type=int, default=5)
-    parser.add_argument(
-        "--classifiers",
-        default="all",
-        help='Nombres separados por comas (p. ej. "random_forest,xgboost") '
-        'o "all" para todo el catálogo.',
-    )
-    parser.add_argument(
-        "--select-k",
-        type=int,
-        default=300,
-        help="Características que conserva SelectKBest(chi2); 0 = sin selección.",
-    )
-    parser.add_argument(
-        "--skip-holdout", action="store_true", help="No evalúa el holdout del ganador."
-    )
-    parser.add_argument(
-        "--skip-submission", action="store_true", help="No genera submission.csv."
-    )
-    parser.add_argument(
-        "--skip-tune",
-        action="store_true",
-        help="No ajusta hiperparámetros del ganador.",
-    )
-    parser.add_argument(
-        "--group-by-premise",
-        action="store_true",
-        help="Partición de validación agrupada por premisa.",
-    )
-    args = parser.parse_args(argv)
-
-    raw = str(args.classifiers).strip()
-    if raw.lower() == "all" or not raw:
-        args.classifiers = None
-    else:
-        names = [part.strip() for part in raw.split(",") if part.strip()]
-        unknown = [name for name in names if name not in DEFAULT_CLASSIFIERS]
-        if unknown:
-            raise ValueError(
-                f"Clasificador no válido: {unknown}. "
-                f"Valores válidos: {list(DEFAULT_CLASSIFIERS)}"
-            )
-        args.classifiers = names
-    if args.select_k == 0:
-        args.select_k = None
-    return args
-
-
-def main(argv=None) -> None:
-    """Ejecuta la comparación completa y guarda las evidencias del ganador."""
-    args = parse_args(argv)
-    output_dir = Path(args.output_dir)
+def run_comparison(
+    output_dir: Path,
+    *,
+    classifiers=None,
+    seed: int = 42,
+    n_splits: int = 5,
+    select_k: int | None = 300,
+    group_by_premise: bool = False,
+    tune: bool = True,
+    holdout_evaluation: bool = True,
+    export_submission: bool = True,
+) -> None:
+    """Repite la comparación clásica y guarda las métricas del ganador."""
     output_dir.mkdir(parents=True, exist_ok=True)
-    cache_dir = Path(args.artifacts_dir) / "preprocessed"
 
     print("Cargando y preprocesando datos...", flush=True)
-    frame = load_train_data(args.train_path)
+    frame = load_train_data(config.TRAIN_CSV)
     train_df, val_df = make_split(
         frame,
-        val_size=args.val_size,
-        seed=args.seed,
-        group_by_premise=args.group_by_premise,
+        val_size=0.2,
+        seed=seed,
+        group_by_premise=group_by_premise,
     )
-    processed_train = preprocess_partition(train_df, cache_dir=cache_dir)
+    processed_train = preprocess_partition(train_df)
     print(f"train={len(processed_train)}  val={len(val_df)}", flush=True)
 
-    selected = args.classifiers or list(DEFAULT_CLASSIFIERS)
+    selected = classifiers or list(DEFAULT_CLASSIFIERS)
     pipelines = comparison_pipelines(
         {"method": "pair_diff", "min_df": 5, "word_ngram_range": (1, 1), "use_pos": False},
         classifiers=selected,
-        select_k=args.select_k,
-        random_state=args.seed,
+        select_k=select_k,
+        random_state=seed,
     )
 
     print("\n=== Comparación de algoritmos (CV) ===", flush=True)
     rows = comparison_rows(
         processed_train,
         pipelines,
-        n_splits=args.n_splits,
-        seed=args.seed,
-        group_by_premise=args.group_by_premise,
+        n_splits=n_splits,
+        seed=seed,
+        group_by_premise=group_by_premise,
     )
     table = pd.DataFrame(rows).sort_values(
         ["accuracy_mean", "macro_f1_mean"], ascending=False
@@ -488,17 +414,17 @@ def main(argv=None) -> None:
         flush=True,
     )
 
-    if not args.skip_tune:
+    if tune:
         print(f"\n=== Tuning de {winner['classifier']} ===", flush=True)
         tuned_rows = tuning_rows(
             processed_train,
             winner["classifier"],
             {"method": "pair_diff", "min_df": 5, "word_ngram_range": (1, 1), "use_pos": False},
-            n_splits=args.n_splits,
-            seed=args.seed,
-            select_k=args.select_k,
-            random_state=args.seed,
-            group_by_premise=args.group_by_premise,
+            n_splits=n_splits,
+            seed=seed,
+            select_k=select_k,
+            random_state=seed,
+            group_by_premise=group_by_premise,
         )
         pd.DataFrame(tuned_rows).to_csv(
             output_dir / "tuning_results.csv", index=False
@@ -516,14 +442,14 @@ def main(argv=None) -> None:
         {"method": "pair_diff", "min_df": 5, "word_ngram_range": (1, 1), "use_pos": False},
         classifier=winner["classifier"],
         classifier_params=winner_params,
-        select_k=args.select_k,
-        random_state=args.seed,
+        select_k=select_k,
+        random_state=seed,
     )
 
     holdout_summary = None
-    if not args.skip_holdout:
+    if holdout_evaluation:
         print("\n=== Holdout del ganador ===", flush=True)
-        processed_val = preprocess_partition(val_df, cache_dir=cache_dir)
+        processed_val = preprocess_partition(val_df)
         holdout = evaluate_holdout(clone(winner_pipeline), processed_train, processed_val)
         holdout_summary = {
             "accuracy": holdout["accuracy"],
@@ -535,8 +461,8 @@ def main(argv=None) -> None:
             "experiment_id": winner["experiment_id"],
             "classifier": winner["classifier"],
             "classifier_params": winner_params,
-            "select_k": args.select_k,
-            "seed": int(args.seed),
+            "select_k": select_k,
+            "seed": int(seed),
             "n_train": int(len(processed_train)),
             "n_val": int(len(processed_val)),
             "classification_report": holdout["classification_report"],
@@ -554,10 +480,10 @@ def main(argv=None) -> None:
             flush=True,
         )
 
-    if not args.skip_submission and Path(args.test_path).exists():
+    if export_submission:
         print("\n=== Submission del ganador ===", flush=True)
-        test_df = pd.read_csv(args.test_path)
-        processed_test = preprocess_partition(test_df, cache_dir=cache_dir)
+        test_df = pd.read_csv(config.TEST_CSV)
+        processed_test = preprocess_partition(test_df)
         winner_pipeline.fit(processed_train, processed_train["label"])
         predictions = winner_pipeline.predict(processed_test)
         write_submission(test_df["id"], predictions, output_dir / "submission.csv")
@@ -568,10 +494,10 @@ def main(argv=None) -> None:
             "experiment_id": winner["experiment_id"],
             "classifier": winner["classifier"],
             "classifier_params": winner_params,
-            "select_k": args.select_k,
+            "select_k": select_k,
             "use_pos_features": True,
-            "n_splits": int(args.n_splits),
-            "seed": int(args.seed),
+            "n_splits": int(n_splits),
+            "seed": int(seed),
             "accuracy_mean": winner["accuracy_mean"],
             "accuracy_std": winner["accuracy_std"],
             "macro_f1_mean": winner["macro_f1_mean"],
@@ -581,7 +507,3 @@ def main(argv=None) -> None:
         output_dir / "final_config.json",
     )
     print(f"\nEvidencias en {output_dir}/", flush=True)
-
-
-if __name__ == "__main__":
-    main()
