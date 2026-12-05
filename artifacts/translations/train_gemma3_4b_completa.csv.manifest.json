@@ -1,0 +1,9 @@
+{
+  "source": "experiments/results/translation/corpus/train_gemma3_4b.csv",
+  "source_sha256": "d0d49a1431dce20a78cde434c3c0d1441ca26de05877a550d56b8d7daf9e19a0",
+  "backend": "ollama",
+  "model": "gemma3:4b",
+  "rows_translated": 1798,
+  "rows": 12120,
+  "output_sha256": "50fe72c2d0f905b5763f8f34d5cead4c7f0df5ceafd11204f60fb2d7f9a073f2"
+}

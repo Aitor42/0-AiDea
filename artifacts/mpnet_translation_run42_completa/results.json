@@ -1,0 +1,44 @@
+{
+  "encoder": "sentence-transformers/nli-mpnet-base-v2",
+  "seed": 42,
+  "folds": 5,
+  "translation_tag": "completa",
+  "translation_sha256": "50fe72c2d0f905b5763f8f34d5cead4c7f0df5ceafd11204f60fb2d7f9a073f2",
+  "n_predictions": 9696,
+  "predictions_sha256": "8e69832dfca2dc9e4218f88267fc91f9c916cdcff63cac3019b979353bf90f1e",
+  "models": {
+    "mlp_256_alpha0.0003": {
+      "alpha": 0.0003,
+      "batch_size": 256,
+      "early_stopping": true,
+      "hidden_layer_sizes": [
+        256
+      ],
+      "max_iter": 200,
+      "n_iter_no_change": 10,
+      "validation_fraction": 0.1
+    },
+    "xgb_d3_500": {
+      "colsample_bytree": 0.8,
+      "learning_rate": 0.05,
+      "max_depth": 3,
+      "n_estimators": 500,
+      "subsample": 0.8,
+      "tree_method": "hist",
+      "device": "cpu",
+      "n_jobs": 8
+    }
+  },
+  "groups": "original premise",
+  "embedding_source": "nli_project.features.english_embeddings (cach\u00e9 en artifacts/embeddings)",
+  "translations": "experiments/results/translation/corpus/train_gemma3_4b.csv (completada: train_gemma3_4b_completa.csv)",
+  "xgboost_device": "cpu",
+  "scores": {
+    "translated_english_encoder": {
+      "accuracy": 0.6541872937293729,
+      "macro_f1": 0.6517133788122166,
+      "accuracy_en": 0.6675126903553299,
+      "accuracy_non_en": 0.6366028708133972
+    }
+  }
+}

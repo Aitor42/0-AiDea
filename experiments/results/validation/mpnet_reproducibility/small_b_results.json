@@ -1,0 +1,84 @@
+{
+  "encoder": "sentence-transformers/nli-mpnet-base-v2",
+  "encoder_revision": null,
+  "seed": 42,
+  "folds": 5,
+  "group_column": "premise",
+  "development_split_sha256": "a1f0a75735275ee010aecb7dcfa4c104a0e89e19d250d4c9477c7f9f3829ba48",
+  "translation_tag": "completa",
+  "translation_sha256": "50fe72c2d0f905b5763f8f34d5cead4c7f0df5ceafd11204f60fb2d7f9a073f2",
+  "n_predictions": 667,
+  "predictions_sha256": "24c41fde58a39da92c61820c6634b4f6ea85c70a15e19944cbe0a738c92b6fa0",
+  "probabilities_sha256": "a6b8554ece88d7a198fcd68245cde2c9a53698d71957dc43d2b8fe472613f0e4",
+  "models": {
+    "mlp_256_alpha0.0003": {
+      "family": "mlp",
+      "params": {
+        "hidden_layer_sizes": [
+          256
+        ],
+        "alpha": 0.0003,
+        "batch_size": 256,
+        "max_iter": 200,
+        "early_stopping": true,
+        "validation_fraction": 0.1,
+        "n_iter_no_change": 10
+      }
+    },
+    "xgb_d3_500": {
+      "family": "xgboost",
+      "params": {
+        "n_estimators": 500,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "tree_method": "hist",
+        "device": "cpu",
+        "n_jobs": 8
+      }
+    }
+  },
+  "embedding_source": "nli_project.pipeline (cach\u00e9 en artifacts/embeddings)",
+  "embedding_cache": {
+    "revision": null,
+    "sha256": {
+      "premise_translated": "cb6e5e385833ab1ba63f0469efe6e3fb437392013601813ef01545e2c149f17e",
+      "hypothesis_translated": "8669efa60b4dd4694a449acf728e39d5fbe908738607c8c817efc57a1f3db156"
+    }
+  },
+  "environment": {
+    "python": "3.14.7",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "libraries": {
+      "numpy": "2.5.5",
+      "pandas": "3.1.1",
+      "scipy": "1.18.1",
+      "scikit-learn": "1.9.1",
+      "threadpoolctl": "3.8.0",
+      "xgboost": "3.4.1",
+      "torch": "2.15.0",
+      "sentence-transformers": "6.3.0",
+      "transformers": "5.23.0",
+      "tokenizers": "0.23.3",
+      "huggingface-hub": "2.4.0",
+      "safetensors": "0.8.0"
+    },
+    "devices": {
+      "embeddings": null,
+      "mlp_256_alpha0.0003": "cpu",
+      "xgb_d3_500": "cpu"
+    }
+  },
+  "translations": "artifacts/translations/train_gemma3_4b_completa.csv",
+  "xgboost_device": "cpu",
+  "scores": {
+    "translated_english_encoder": {
+      "accuracy": 0.5907046476761619,
+      "macro_f1": 0.5806238355776818,
+      "accuracy_en": 0.5911458333333334,
+      "accuracy_non_en": 0.5901060070671378
+    }
+  },
+  "truncation": null
+}

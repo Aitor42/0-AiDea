@@ -1,0 +1,44 @@
+{
+  "encoder": "sentence-transformers/nli-mpnet-base-v2",
+  "translation_tag": "completa",
+  "seed": 42,
+  "training_rows": 12120,
+  "test_rows": 5195,
+  "models": {
+    "mlp_256_alpha0.0003": {
+      "alpha": 0.0003,
+      "batch_size": 256,
+      "early_stopping": true,
+      "hidden_layer_sizes": [
+        256
+      ],
+      "max_iter": 200,
+      "n_iter_no_change": 10,
+      "validation_fraction": 0.1
+    },
+    "xgb_d3_500": {
+      "colsample_bytree": 0.8,
+      "learning_rate": 0.05,
+      "max_depth": 3,
+      "n_estimators": 500,
+      "subsample": 0.8,
+      "tree_method": "hist",
+      "device": "cpu",
+      "n_jobs": 8
+    }
+  },
+  "oof_validation_scores": {
+    "translated_english_encoder": {
+      "accuracy": 0.6541872937293729,
+      "macro_f1": 0.6517133788122166,
+      "accuracy_en": 0.6675126903553299,
+      "accuracy_non_en": 0.6366028708133972
+    }
+  },
+  "test_accuracy": null,
+  "test_accuracy_note": "Las etiquetas del test est\u00e1n ocultas; el accuracy oficial se obtiene al enviar el CSV a Kaggle.",
+  "train_translation_sha256": "50fe72c2d0f905b5763f8f34d5cead4c7f0df5ceafd11204f60fb2d7f9a073f2",
+  "test_translation_sha256": "e13c47741fcc0a3bdac0be73efc570597205b10dd64e85a988e26e81120133bd",
+  "sample_sha256": "1320cfc2e8348495c34436f99a46034f9bc4e9121142945ed62349eb315e4cd8",
+  "submission_sha256": "9af67f8a88b4834aacaf933a4626b1c4b2276a156683b43d6b2b39dc92e9cdcd"
+}
