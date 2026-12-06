@@ -1,0 +1,10 @@
+split,rows,exact_pair_matches,premise_sentence_matches,hypothesis_sentence_matches,either_sentence_matches
+train_input_translated,12120,0,233,59,289
+train_original_english,6870,0,233,50,280
+oof_fold_1,1940,0,37,10,47
+oof_fold_2,1941,0,33,15,47
+oof_fold_3,1937,0,44,9,52
+oof_fold_4,1938,0,30,9,39
+oof_fold_5,1940,0,43,8,50
+test_input_translated,5195,0,75,26,101
+test_original_english,2945,0,75,16,91

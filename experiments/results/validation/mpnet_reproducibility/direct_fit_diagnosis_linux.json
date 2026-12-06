@@ -1,0 +1,10 @@
+{
+  "python": "3.14.4",
+  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "features_sha256": "36693c20bb8c2e5240694431b9ae14bef27c08cb47083f8b774d42487c5b3189",
+  "fold": 1,
+  "rows": 1940,
+  "max_abs_probability_vs_generic": 0.24955624341964722,
+  "different_predictions_vs_generic": 196,
+  "different_predictions_vs_historical": 0
+}

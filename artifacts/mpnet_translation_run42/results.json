@@ -1,0 +1,40 @@
+{
+  "encoder": "sentence-transformers/all-mpnet-base-v2",
+  "seed": 42,
+  "folds": 5,
+  "models": {
+    "mlp_256_alpha0.0003": {
+      "alpha": 0.0003,
+      "batch_size": 256,
+      "early_stopping": true,
+      "hidden_layer_sizes": [
+        256
+      ],
+      "max_iter": 200,
+      "n_iter_no_change": 10,
+      "validation_fraction": 0.1
+    },
+    "xgb_d3_500": {
+      "colsample_bytree": 0.8,
+      "learning_rate": 0.05,
+      "max_depth": 3,
+      "n_estimators": 500,
+      "subsample": 0.8,
+      "tree_method": "hist",
+      "device": "cpu",
+      "n_jobs": 8
+    }
+  },
+  "groups": "original premise",
+  "embedding_source": "english_embeddings.py (cach\u00e9 en artifacts/embeddings)",
+  "xgboost_device": "cpu",
+  "scores": {
+    "translated_english_encoder": {
+      "accuracy": 0.5719884488448845,
+      "macro_f1": 0.5702897844214877,
+      "accuracy_en": 0.6100435097897027,
+      "accuracy_non_en": 0.5217703349282297
+    }
+  },
+  "translations": "artifacts/translations/train_gemma3_4b.csv"
+}

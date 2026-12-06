@@ -1,0 +1,90 @@
+{
+  "model": "sentence-transformers/nli-mpnet-base-v2",
+  "protocol": "rf_embeddings.py (holdout 20 %, seed 42) sobre texto traducido",
+  "translations": "experiments/results/translation/corpus/train_gemma3_4b.csv (completada: train_gemma3_4b_completa.csv)",
+  "translation_tag": "completa",
+  "translation_sha256": "50fe72c2d0f905b5763f8f34d5cead4c7f0df5ceafd11204f60fb2d7f9a073f2",
+  "baseline_reference": {
+    "name": "baseline tfidf_pair_diff",
+    "source": "experiments/results/random_forest/embeddings/rf_embeddings_results_sentence-transformers__paraphrase-multilingual-MiniLM-L12-v2.json",
+    "accuracy": 0.5206270627062707,
+    "f1_macro": 0.5192917377451053
+  },
+  "n_train": 9696,
+  "n_val": 2424,
+  "embedding_dim": 768,
+  "rows": [
+    {
+      "name": "emb concat [p,h]",
+      "n_features": 1536,
+      "accuracy": 0.5148514851485149,
+      "f1_macro": 0.4978479921284748,
+      "accuracy_english": 0.4933530280649926,
+      "accuracy_non_english": 0.5420560747663551,
+      "n_english": 1354,
+      "n_non_english": 1070,
+      "fit_seconds": 28.9,
+      "feature_seconds": 0.0
+    },
+    {
+      "name": "emb full [p,h,|d|,p*h]",
+      "n_features": 3072,
+      "accuracy": 0.6443894389438944,
+      "f1_macro": 0.6396107763799405,
+      "accuracy_english": 0.6676514032496307,
+      "accuracy_non_english": 0.6149532710280374,
+      "n_english": 1354,
+      "n_non_english": 1070,
+      "fit_seconds": 44.4,
+      "feature_seconds": 0.0
+    },
+    {
+      "name": "emb diff+product",
+      "n_features": 1536,
+      "accuracy": 0.6093234323432343,
+      "f1_macro": 0.5964129964295498,
+      "accuracy_english": 0.655096011816839,
+      "accuracy_non_english": 0.5514018691588785,
+      "n_english": 1354,
+      "n_non_english": 1070,
+      "fit_seconds": 30.8,
+      "feature_seconds": 0.0
+    },
+    {
+      "name": "emb concat + cosine",
+      "n_features": 1537,
+      "accuracy": 0.6084983498349835,
+      "f1_macro": 0.5968808508611313,
+      "accuracy_english": 0.5982274741506647,
+      "accuracy_non_english": 0.6214953271028038,
+      "n_english": 1354,
+      "n_non_english": 1070,
+      "fit_seconds": 29.1,
+      "feature_seconds": 0.0
+    },
+    {
+      "name": "emb concat + PCA200",
+      "n_features": 200,
+      "accuracy": 0.5342409240924092,
+      "f1_macro": 0.5202995231695245,
+      "accuracy_english": 0.5132939438700148,
+      "accuracy_non_english": 0.5607476635514018,
+      "n_english": 1354,
+      "n_non_english": 1070,
+      "fit_seconds": 12.6,
+      "feature_seconds": 0.0
+    },
+    {
+      "name": "emb full + RF max_features=0.1",
+      "n_features": 3072,
+      "accuracy": 0.6526402640264026,
+      "f1_macro": 0.6514412318316907,
+      "accuracy_english": 0.6757754800590842,
+      "accuracy_non_english": 0.6233644859813084,
+      "n_english": 1354,
+      "n_non_english": 1070,
+      "fit_seconds": 249.9,
+      "feature_seconds": 0.0
+    }
+  ]
+}

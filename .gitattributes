@@ -1,0 +1,8 @@
+# Los manifiestos de traducción registran el SHA-256 del CSV con CRLF.
+/experiments/results/translation/corpus/*.csv text eol=crlf
+
+# Los manifiestos de MPNet registran los bytes de estas salidas con LF.
+/artifacts/translations/*_completa.csv text eol=lf
+/artifacts/mpnet_translation_run*/predictions.csv text eol=lf
+/artifacts/mpnet_translation_run*/results.json text eol=lf
+/experiments/submissions/mpnet_vote_*.csv text eol=lf

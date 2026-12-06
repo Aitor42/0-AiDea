@@ -1,0 +1,38 @@
+{
+  "rows": 675,
+  "languages": 15,
+  "labels": [
+    0,
+    1,
+    2
+  ],
+  "revision": "c2f4dd9a1dc4337c28cfbd650433f761bb304c50",
+  "translation_and_cache_sha256": [
+    "50fe72c2d0f905b5763f8f34d5cead4c7f0df5ceafd11204f60fb2d7f9a073f2",
+    "cb6e5e385833ab1ba63f0469efe6e3fb437392013601813ef01545e2c149f17e",
+    "8669efa60b4dd4694a449acf728e39d5fbe908738607c8c817efc57a1f3db156"
+  ],
+  "columns": {
+    "premise_translated": {
+      "shape": [
+        675,
+        768
+      ],
+      "exact": true,
+      "max_abs": 0.0,
+      "historical_max_abs": 2.0302832126617432e-07,
+      "historical_min_cosine": 0.9999998807907104
+    },
+    "hypothesis_translated": {
+      "shape": [
+        675,
+        768
+      ],
+      "exact": true,
+      "max_abs": 0.0,
+      "historical_max_abs": 3.67872416973114e-07,
+      "historical_min_cosine": 0.9999998807907104
+    }
+  },
+  "device": "cpu"
+}
