@@ -1,7 +1,7 @@
 # Bloque 2 (topics/topic_modeling.ipynb): dependencias del proyecto más las del modelado de tópicos.
 # Instalar desde la raíz del repositorio:  pip install -r topics/requirements.txt
 # Con el resolvedor de pip se comprobó que estas versiones son compatibles con todas las fijadas en
-# requirements.txt (Python 3.12, 3.13 y 3.14; Windows y Linux) sin cambiar ninguna.
+# requirements.txt (Python 3.12, 3.13 y 3.14, en Windows y Linux) sin cambiar ninguna.
 -r ../requirements.txt
 
 bertopic==0.17.4
