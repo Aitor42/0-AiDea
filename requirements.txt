@@ -23,6 +23,8 @@ xgboost==3.4.1
 lightgbm==4.7.0
 catboost==1.2.10
 
+# Visualización de datos.
+seaborn==0.13.2
 
 # Bloque 2 (topics/topic_modeling.ipynb): dependencias del proyecto más las del modelado de tópicos.
 bertopic==0.17.4
