@@ -12,7 +12,7 @@ from sentence_transformers import SentenceTransformer
 
 # Features del Bloque 2 que se pueden añadir a los embeddings (opción ``topic_features``).
 # Vienen de los CSV enriquecidos (data/*_enriched.csv). Los tópicos son categorías y van
-# en one-hot; nunca como número. "mismo_topico" no se usa: es igual a "distancia == 0".
+# en one-hot, nunca como número. "mismo_topico" no se usa: es igual a "distancia == 0".
 TOPIC_FEATURE_SETS = {
     "hdbscan": {
         "categorical": ("topic_prem_hdbscan", "topic_hip_hdbscan"),
@@ -30,7 +30,7 @@ TOPIC_FEATURE_SETS = {
 
 
 def _numeric_column(X, column):
-    """Columna numérica; las celdas vacías ("" al leer con keep_default_na=False) pasan a NaN."""
+    """Columna numérica. Las celdas vacías ("" al leer con keep_default_na=False) pasan a NaN."""
     return pd.to_numeric(X[column].replace("", np.nan), errors="raise").astype(np.float64)
 
 

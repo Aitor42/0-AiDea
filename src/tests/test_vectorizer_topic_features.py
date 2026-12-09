@@ -87,7 +87,7 @@ def test_hdbscan_one_hot_y_mediana_aprendidos_en_fit():
     np.testing.assert_array_equal(extra[1, :4], [0, 0, 1, 0])     # premisa en T1
     np.testing.assert_array_equal(extra[1, 4:8], [0, 0, 0, 1])    # hipótesis en T2
     np.testing.assert_array_equal(extra[2, :4], [1, 0, 0, 0])     # premisa outlier (-1)
-    # Distancia vacía -> mediana de las definidas en fit (0,0 y 0,4 -> 0,2); nunca 0 a ciegas.
+    # Distancia vacía -> mediana de las definidas en fit (0,0 y 0,4 -> 0,2), nunca 0 a ciegas.
     np.testing.assert_allclose(extra[:, 8], [0.0, 0.4, 0.2, 0.2])
     np.testing.assert_array_equal(extra[:, 9], [0, 0, 1, 1])
 
