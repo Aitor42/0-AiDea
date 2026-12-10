@@ -13,6 +13,9 @@ from sentence_transformers import SentenceTransformer
 # Features del Bloque 2 que se pueden añadir a los embeddings (opción ``topic_features``).
 # Vienen de los CSV enriquecidos (data/*_enriched.csv). Los tópicos son categorías y van
 # en one-hot, nunca como número. "mismo_topico" no se usa: es igual a "distancia == 0".
+# La distancia de HDBSCAN está vacía (NaN) cuando la premisa o la hipótesis es outlier. Se rellena
+# con la mediana vista en fit y va siempre con "sin_topico_hdbscan", que marca esas filas para que
+# el modelo distinga un relleno de una distancia real (topics/topic_classifier.ipynb, sección 2.3).
 TOPIC_FEATURE_SETS = {
     "hdbscan": {
         "categorical": ("topic_prem_hdbscan", "topic_hip_hdbscan"),
