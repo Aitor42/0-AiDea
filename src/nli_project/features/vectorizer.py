@@ -10,6 +10,33 @@ from sklearn.utils.validation import check_is_fitted
 from sentence_transformers import SentenceTransformer
 
 
+# Features del Bloque 2 que se pueden añadir a los embeddings (opción ``topic_features``).
+# Vienen de los CSV enriquecidos (data/*_enriched.csv). Los tópicos son categorías y van
+# en one-hot, nunca como número. "mismo_topico" no se usa: es igual a "distancia == 0".
+# La distancia de HDBSCAN está vacía (NaN) cuando la premisa o la hipótesis es outlier. Se rellena
+# con la mediana vista en fit y va siempre con "sin_topico_hdbscan", que marca esas filas para que
+# el modelo distinga un relleno de una distancia real (topics/topic_classifier.ipynb, sección 2.3).
+TOPIC_FEATURE_SETS = {
+    "hdbscan": {
+        "categorical": ("topic_prem_hdbscan", "topic_hip_hdbscan"),
+        "numeric": ("distancia_topicos_hdbscan", "sin_topico_hdbscan"),
+    },
+    "kmeans": {
+        "categorical": ("topic_prem_kmeans", "topic_hip_kmeans"),
+        "numeric": ("distancia_topicos_kmeans",),
+    },
+    "semantica": {
+        "categorical": (),
+        "numeric": ("distancia_semantica",),
+    },
+}
+
+
+def _numeric_column(X, column):
+    """Columna numérica. Las celdas vacías ("" al leer con keep_default_na=False) pasan a NaN."""
+    return pd.to_numeric(X[column].replace("", np.nan), errors="raise").astype(np.float64)
+
+
 def _to_text(value, use_pos=False):
     """Convierte texto o una lista de tokens (con o sin POS tags) en una cadena."""
     if value is None:
@@ -73,7 +100,8 @@ class NLITextVectorizer(BaseEstimator, TransformerMixin):
         embedding_batch_size=32,
         sublinear_tf=True,
         random_state=42,
-        use_pos=False
+        use_pos=False,
+        topic_features=None
     ):
         """
         Inicializa el vectorizador NLI.
@@ -121,6 +149,12 @@ class NLITextVectorizer(BaseEstimator, TransformerMixin):
             use_pos (bool): Si es True y los tokens vienen estructurados como tuplas `(palabra, pos_tag)`, 
                 combina ambos como `"palabra_POS"` para tratarlos como entidades independientes. 
                 Si es False, omite la etiqueta POS y usa únicamente la palabra.
+            topic_features (None o tuple of str): Features del Bloque 2 que se añaden detrás de los
+                embeddings. Por defecto (None) no se añade nada y la salida es la de siempre.
+                Solo con ``method="embeddings"``. Opciones (claves de ``TOPIC_FEATURE_SETS``):
+                ``"hdbscan"``, ``"kmeans"`` y ``"semantica"``. Los tópicos se codifican en one-hot
+                con las categorías vistas en ``fit`` (una categoría nueva queda como todo ceros), y
+                las celdas vacías de las numéricas se rellenan con la mediana vista en ``fit``.
         """
         self.columns = columns
         self.method = method
@@ -136,6 +170,60 @@ class NLITextVectorizer(BaseEstimator, TransformerMixin):
         self.sublinear_tf = sublinear_tf
         self.random_state = random_state
         self.use_pos = use_pos
+        self.topic_features = topic_features
+
+    def _topic_sets(self):
+        """Claves de ``TOPIC_FEATURE_SETS`` pedidas, validadas (vacío si topic_features es None)."""
+        if self.topic_features is None:
+            return ()
+        sets = (self.topic_features,) if isinstance(self.topic_features, str) else tuple(self.topic_features)
+        unknown = [s for s in sets if s not in TOPIC_FEATURE_SETS]
+        if unknown or not sets:
+            raise ValueError(f"topic_features no válido: {self.topic_features}. "
+                             f"Opciones: {sorted(TOPIC_FEATURE_SETS)}")
+        if self.method != "embeddings":
+            raise ValueError("topic_features solo se puede usar con method='embeddings'.")
+        return sets
+
+    def _fit_topic_features(self, X):
+        """Aprende, solo con las filas de ajuste, las categorías de cada tópico y la mediana de cada numérica."""
+        sets = self._topic_sets()
+        columns = [c for s in sets for kind in ("categorical", "numeric") for c in TOPIC_FEATURE_SETS[s][kind]]
+        missing = [c for c in columns if c not in X.columns]
+        if missing:
+            raise ValueError(f"Faltan columnas de tópicos: {missing}")
+
+        self.topic_categories_ = {}
+        self.topic_medians_ = {}
+        names = []
+        for s in sets:
+            categorical = TOPIC_FEATURE_SETS[s]["categorical"]
+            if categorical:
+                # Premisa e hipótesis comparten tópicos: mismas categorías para las dos columnas.
+                categories = sorted(set().union(*(set(X[c].astype(int)) for c in categorical)))
+                for c in categorical:
+                    self.topic_categories_[c] = categories
+                    names += [f"{c}={k}" for k in categories]
+            for c in TOPIC_FEATURE_SETS[s]["numeric"]:
+                values = _numeric_column(X, c)
+                self.topic_medians_[c] = float(values.median()) if values.notna().any() else np.nan
+                names.append(c)
+        self.topic_feature_names_ = names
+
+    def _transform_topic_features(self, X):
+        blocks = []
+        for s in self._topic_sets():
+            for c in TOPIC_FEATURE_SETS[s]["categorical"]:
+                values = X[c].astype(int).to_numpy()
+                blocks.append((values[:, None] == np.asarray(self.topic_categories_[c])[None, :]).astype(np.float32))
+            for c in TOPIC_FEATURE_SETS[s]["numeric"]:
+                values = _numeric_column(X, c)
+                if values.isna().any():
+                    if np.isnan(self.topic_medians_[c]):
+                        raise ValueError(f"{c} tiene vacíos y no hubo valores para calcular la mediana en fit.")
+                    values = values.fillna(self.topic_medians_[c])
+                blocks.append(values.to_numpy(dtype=np.float32)[:, None])
+        return np.hstack(blocks)
 
     def _get_texts(self, X):
         if not isinstance(X, pd.DataFrame):
@@ -168,6 +256,7 @@ class NLITextVectorizer(BaseEstimator, TransformerMixin):
     def fit(self, X, y=None):
         if self.method not in self.VALID_METHODS:
             raise ValueError(f"Método no reconocido: {self.method}")
+        self._topic_sets()   # valida topic_features antes de cargar nada
 
         texts = self._get_texts(X)
         self.n_features_in_ = len(self.columns)
@@ -241,6 +330,8 @@ class NLITextVectorizer(BaseEstimator, TransformerMixin):
             self.embedding_model_ = SentenceTransformer(
                 self.embedding_model
             )
+            if self.topic_features is not None:
+                self._fit_topic_features(X)
 
         return self
 
@@ -362,15 +453,18 @@ class NLITextVectorizer(BaseEstimator, TransformerMixin):
             embeddings = [self._encode(t) for t in texts]
 
             if len(embeddings) == 1:
-                return embeddings[0]
+                matrix = embeddings[0]
+            else:
+                ep, eh = embeddings
+                matrix = np.hstack([
+                    ep,
+                    eh,
+                    np.abs(ep - eh),
+                    ep * eh
+                ]).astype(np.float32)
 
-            ep, eh = embeddings
-
-            return np.hstack([
-                ep,
-                eh,
-                np.abs(ep - eh),
-                ep * eh
-            ]).astype(np.float32)
+            if self.topic_features is not None:
+                matrix = np.hstack([matrix, self._transform_topic_features(X)])
+            return matrix
 
         raise ValueError("Método no implementado.")
