@@ -1,9 +1,5 @@
 """Wrapper para preprocesar y vectorizar datasets NLI sin data leakage.
 
-Dependencias esperadas:
-    - NLITextPreprocesser_POS.py, que define NLITextPreprocesser.
-    - NLITextVectorizer.py, que define NLITextVectorizer.
-
 El vectorizador se ajusta exclusivamente en mode='train'. Las llamadas con
 mode='val' reutilizan el vocabulario, IDF, SVD o modelo ya ajustado.
 """
@@ -16,9 +12,6 @@ from sklearn.utils.validation import check_is_fitted
 
 from nli_project.preprocessing.preprocesser import NLITextPreprocesser
 from nli_project.features.vectorizer import NLITextVectorizer
-
-# Esta clase debe definirse/importarse en el mismo entorno antes de usar el builder:
-# NLITextPreprocesser y NLITextVectorizer.
 
 
 class NLIDatasetBuilder:

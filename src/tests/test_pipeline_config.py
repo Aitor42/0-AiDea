@@ -67,7 +67,7 @@ def test_development_folds_match_the_archived_ids():
 def test_translated_builder_keeps_rows_in_all_original_languages():
     import pandas as pd
 
-    from nli_project.data.builder import NLIDatasetBuilder
+    from builder import NLIDatasetBuilder
 
     data = pd.DataFrame({
         "lang_abv": ["en", "es", "fr"],

@@ -142,7 +142,7 @@ def test_los_conjuntos_no_incluyen_mismo_topico():
 
 def test_funciona_a_traves_del_builder_del_bloque_1():
     """El preprocesado conserva las columnas de tópicos y llegan al vectorizador."""
-    from nli_project.data.builder import NLIDatasetBuilder
+    from builder import NLIDatasetBuilder
 
     df = TRAIN.drop(columns=list(COLUMNS)).assign(
         premise_translated=TRAIN.premise_processed, hypothesis_translated=TRAIN.hypothesis_processed,

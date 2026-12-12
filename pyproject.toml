@@ -14,6 +14,7 @@ nli_project = "src/nli_project"
 experiments = "experiments"
 
 [tool.setuptools]
+py-modules = ["builder", "evaluator", "trainer"]
 packages = [
   "nli_project", "nli_project.data", "nli_project.preprocessing", "nli_project.features",
   "nli_project.models", "nli_project.training", "nli_project.evaluation",

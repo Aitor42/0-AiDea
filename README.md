@@ -14,11 +14,14 @@ Traducimos las frases al inglés y usamos MPNet para convertir cada una en una l
 
 | Ruta | Qué encontrarás |
 | --- | --- |
+| [`project.ipynb`](project.ipynb) | Entrenamiento y validación del Bloque 1. Usa [`builder.py`](builder.py), [`trainer.py`](trainer.py) y [`evaluator.py`](evaluator.py). |
 | [`src/`](src) | [Paquete Python](src/nli_project) para cargar datos, preprocesar, representar los pares, entrenar, evaluar y generar entregas. Incluye las [pruebas](src/tests). |
 | [`experiments/`](experiments) | [Cuadernos](experiments/notebooks), [ejecutores](experiments/scripts) y [configuraciones](experiments/configs). Contiene los [resultados archivados](experiments/results) y los [CSV de entrega](experiments/submissions). |
 | [`docs/`](docs) | [Guía del proyecto](docs/PROJECT_GUIDE.md), [instalación y reproducción](docs/reproducibility.md) e [informes experimentales](docs/reports). |
 
 ## Primer uso
+
+Para ejecutar [`project.ipynb`](project.ipynb), instala el proyecto desde la raíz con `python -m pip install -e . ipykernel`. Selecciona ese entorno como kernel y ejecuta el cuaderno desde la raíz. El CSV traducido viene en `data/` y MPNet se descarga en el primer uso.
 
 **Google Colab es el entorno verificado para evaluar el modelo.** El enunciado pide generar la submission competitiva mediante un notebook en Kaggle. Abre el [cuaderno MPNet](experiments/notebooks/mpnet_traducido.ipynb), prepara el repositorio y los tres CSV oficiales de Kaggle y ejecuta las celdas en orden. El cuaderno definitivo prepara embeddings de MPNet, reutiliza la caché compatible si está disponible, entrena MLP y XGBoost, evalúa el voto y genera un CSV para Kaggle. El flujo completo de evaluación se verificó en Colab con CPU. Las métricas históricas se conservan en el [informe de MPNet](docs/reports/INVESTIGACION_MPNET_TRADUCIDO.md#aportación-del-voto). [Preparación en Colab](docs/reproducibility.md#google-colab) · [Resultados de Colab](docs/reproducibility.md#ejecución-completa-en-google-colab)
 
